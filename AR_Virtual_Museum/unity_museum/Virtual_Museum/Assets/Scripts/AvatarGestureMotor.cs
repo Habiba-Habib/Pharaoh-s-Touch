@@ -7,9 +7,9 @@ namespace PharaohsTouch
     public sealed class AvatarGestureMotor : MonoBehaviour
     {
         [SerializeField] private float maximumSpeed = 2.25f;
-        [SerializeField] private float acceleration = 8.5f;
-        [SerializeField] private float deceleration = 11f;
-        [SerializeField] private float turnDegreesPerSecond = 150f;
+        [SerializeField] private float acceleration = 3f;
+        [SerializeField] private float deceleration = 5f;
+        [SerializeField] private float turnDegreesPerSecond = 100f;
         [SerializeField] private float gravity = -20f;
         [SerializeField] private float trackingLossTimeout = 0.38f;
 
@@ -19,6 +19,7 @@ namespace PharaohsTouch
         private float currentSpeed;
         private float verticalVelocity;
         private float turnInput;
+        private float turnRate;
         private float moveIntent;
         private float blockedTimer;
         private float lastGestureMessageTime = float.NegativeInfinity;
@@ -49,7 +50,12 @@ namespace PharaohsTouch
         public void ReceiveGestureHeartbeat(bool handTracked)
         {
             lastGestureMessageTime = Time.unscaledTime;
-            if (!handTracked) SetWalkIntent(false);
+            if (!handTracked)
+            {
+                moveIntent = 0f;
+                turnInput = 0f;
+                lastGestureMessageTime = float.NegativeInfinity;
+            }
         }
 
         public void SetWalkIntent(bool requested)
@@ -80,6 +86,7 @@ namespace PharaohsTouch
             moveIntent = 0f;
             currentSpeed = 0f;
             turnInput = 0f;
+            turnRate = 0f;
             visualAnimator?.SetMovement(0f);
         }
 
@@ -101,18 +108,21 @@ namespace PharaohsTouch
                 if (keyboard.aKey.isPressed || keyboard.qKey.isPressed || keyboard.leftArrowKey.isPressed) keyboardTurn -= 1;
                 if (keyboard.dKey.isPressed || keyboard.eKey.isPressed || keyboard.rightArrowKey.isPressed) keyboardTurn += 1;
             }
-            float mouseTurn = MuseumVisitorMenu.MouseLookActive && Mouse.current != null
+            float mouseTurn = Mouse.current != null && (MuseumVisitorMenu.MouseLookActive || Mouse.current.rightButton.isPressed)
                 ? Mouse.current.delta.ReadValue().x * .10f * MuseumVisitorMenu.LookSensitivity : 0f;
             bool canMove = inputEnabled && (interaction == null || !interaction.IsInspecting);
             float intent = keyboardMove != 0 ? keyboardMove : trackingFresh ? moveIntent : 0f;
-            float turn = keyboardTurn != 0 ? keyboardTurn : trackingFresh ? turnInput : 0f;
-            float targetSpeed = canMove ? maximumSpeed * MuseumVisitorMenu.WalkSpeed * intent : 0f;
-            float rate = Mathf.Abs(targetSpeed) > Mathf.Abs(currentSpeed) ? acceleration : deceleration;
+            float desiredTurn = keyboardTurn != 0 ? keyboardTurn * Mathf.Max(140f, turnDegreesPerSecond)
+                : trackingFresh ? turnInput * GestureMotion.TurnDegreesPerSecond * MuseumVisitorMenu.LookSensitivity : 0f;
+            turnRate = Mathf.MoveTowards(turnRate, desiredTurn, GestureMotion.TurnAcceleration * Time.deltaTime);
+            float targetSpeed = canMove ? Mathf.Min(maximumSpeed, 2.4f) * MuseumVisitorMenu.WalkSpeed * intent : 0f;
+            float rate = Mathf.Abs(targetSpeed) > Mathf.Abs(currentSpeed)
+                ? Mathf.Min(acceleration, GestureMotion.WalkAcceleration)
+                : Mathf.Min(deceleration, GestureMotion.WalkDeceleration);
             currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, rate * Time.deltaTime);
 
             if (canMove)
-                transform.Rotate(0f, turn * turnDegreesPerSecond * Time.deltaTime + mouseTurn, 0f, Space.World);
-            turnInput = Mathf.MoveTowards(turnInput, 0f, 5f * Time.deltaTime);
+                transform.Rotate(0f, turnRate * Time.deltaTime + mouseTurn, 0f, Space.World);
 
             if (controller.isGrounded && verticalVelocity < 0f) verticalVelocity = -2f;
             verticalVelocity += gravity * Time.deltaTime;

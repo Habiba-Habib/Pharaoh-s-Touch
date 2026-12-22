@@ -70,6 +70,11 @@ namespace PharaohsTouch
 
         private void DrawArtifactCards()
         {
+            if (page == Page.Audio && playingExhibit != null && player != null && player.clip != null)
+            {
+                DrawNarrationTranscript();
+                return;
+            }
             const float width = 328, height = 215, gap = 18;
             int rows = Mathf.CeilToInt(exhibits.Length / 3f);
             scroll = GUI.BeginScrollView(new Rect(40, 141, 1020, 455), scroll,
@@ -113,9 +118,29 @@ namespace PharaohsTouch
             GUI.Label(new Rect(310, 601, 500, 34), notice, experienceText);
         }
 
+        private void DrawNarrationTranscript()
+        {
+            Exhibit exhibit = playingExhibit;
+            ExperiencePanel(new Rect(40, 148, 1020, 426));
+            Texture2D image = cardPreviews != null ? cardPreviews.Get(exhibit) : null;
+            if (image != null) GUI.DrawTexture(new Rect(60, 175, 330, 186), image, ScaleMode.ScaleToFit, false);
+            GUI.Label(new Rect(62, 375, 325, 75), exhibit.ArtifactName, experienceCard);
+            if (ExperienceButton(new Rect(70, 488, 310, 40), "Stop audio / Browse")) StopGuide();
+            GUI.Label(new Rect(415, 165, 600, 30), "NARRATION TRANSCRIPT", experienceKicker);
+            string transcript = exhibit.ArtifactName + ". " + exhibit.HistoricalPeriod + " " +
+                exhibit.Description + " " + exhibit.Significance;
+            float height = Mathf.Max(300, experienceText.CalcHeight(new GUIContent(transcript), 605));
+            scroll = GUI.BeginScrollView(new Rect(415, 205, 615, 330), scroll, new Rect(0, 0, 605, height + 12));
+            GUI.Label(new Rect(0, 0, 605, height), transcript, experienceText);
+            GUI.EndScrollView();
+            float progress = player.clip.length > 0 ? Mathf.Clamp01(player.time / player.clip.length) : 0;
+            Fill(new Rect(415, 548, 610, 4), pageLine);
+            Fill(new Rect(415, 548, 610 * progress, 4), gold);
+        }
+
         private void DrawGesturePage()
         {
-            string[] names = { "Point", "Pinch", "Rotate", "Zoom", "Walk", "Navigate", "Play audio", "Close" };
+            string[] names = { "Point", "Pinch", "Rotate", "Zoom", "Walk", "Navigate", "Play audio", "Stop audio", "Close" };
             string[] descriptions = { "Aim your index finger at an artifact to target it.",
                 "Bring your thumb and index finger together to open the targeted artifact.",
                 "With an artifact open, move your index finger left or right to rotate it.",
@@ -123,10 +148,11 @@ namespace PharaohsTouch
                 "Hold an open palm at a comfortable middle distance for a moment. Move it closer to walk forward, farther away to walk backward, and back to the middle to stop.",
                 "Swipe an open palm left or right to move between exhibits.",
                 "Raise your thumb to play the selected artifact's audio guide.",
+                "Point your thumb downward with the other fingers curled to stop narration.",
                 "Close your hand into a fist to return to the gallery." };
-            int[] handPoses = { 0, 1, 2, 3, 4, 4, 5, 6 };
+            int[] handPoses = { 0, 1, 2, 3, 4, 4, 5, 7, 6 };
             for (int i = 0; i < names.Length; i++)
-                if (ExperienceButton(new Rect(40, 147 + i * 53, 255, 46),
+                if (ExperienceButton(new Rect(40, 147 + i * 47, 255, 42),
                     (i + 1).ToString("00") + "   " + names[i], selectedGesture == i)) selectedGesture = i;
             ExperiencePanel(new Rect(315, 147, 745, 425));
             DrawHand(new Rect(336, 171, 260, 363), handPoses[selectedGesture]);
@@ -147,6 +173,8 @@ namespace PharaohsTouch
             GUI.Label(new Rect(62, 381, 510, 27), "A NOTE ON THE MODELS", experienceKicker);
             GUI.Label(new Rect(62, 412, 525, 125),
                 "Digital models may be artist reconstructions. Open each artifact's information for its historical context and any known uncertainties.", experienceText);
+              if (ExperienceButton(new Rect(62, 542, 500, 27), "Avatar: Georg by itSeez3D · CC BY-NC"))
+                  Application.OpenURL("https://sketchfab.com/3d-models/georg-146be51ba092439fbec005d2429ca87d");
             ExperiencePanel(new Rect(638, 148, 422, 426));
             Exhibit featured = null;
             foreach (var e in exhibits) if (GuideKey(e) == "GoldenMask") { featured = e; break; }

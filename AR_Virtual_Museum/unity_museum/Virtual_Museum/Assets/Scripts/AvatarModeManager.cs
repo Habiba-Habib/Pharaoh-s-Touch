@@ -46,7 +46,7 @@ namespace PharaohsTouch
         {
             if (avatarMotor == null) return;
             foreach (var renderer in avatarMotor.GetComponentsInChildren<Renderer>(true))
-                renderer.enabled = visible;
+                renderer.forceRenderingOff = !visible;
         }
 
         public void Configure(Camera protectedCamera, FirstPersonGalleryController protectedMovement, GameObject visitorAvatar, Camera thirdPersonCamera, AvatarGestureMotor motor, ThirdPersonCameraRig cameraRig, MuseumInteractionController museumInteraction, GestureMuseumBridge bridge)
@@ -66,6 +66,11 @@ namespace PharaohsTouch
             interactionRange = Mathf.Max(interactionRange, 12f);
             if (interaction == null) interaction = FindFirstObjectByType<MuseumInteractionController>();
             if (gestureBridge == null) gestureBridge = FindFirstObjectByType<GestureMuseumBridge>();
+            if (avatarMotor != null && !VisitorHumanoidVisual.Install(avatarMotor))
+            {
+                Debug.LogWarning("Georg humanoid rig unavailable. Using the procedural visitor.");
+                gameObject.AddComponent<VisitorAppearance>().Build(avatarMotor.transform);
+            }
             ApplyMode(avatarModeEnabled);
         }
 

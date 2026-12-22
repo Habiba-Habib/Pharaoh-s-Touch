@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
-using UnityEngine.InputSystem;
 
 namespace PharaohsTouch
 {
@@ -13,6 +12,8 @@ namespace PharaohsTouch
         private readonly Transform[] doors = new Transform[2];
         private AvatarModeManager visitorMode;
         private FirstPersonGalleryController visitor;
+        [SerializeField, Min(1f)] private float openDistance = 4.2f;
+        [SerializeField, Min(1f)] private float closeDistance = 6.2f;
         private bool opening;
         private float doorAngle;
 
@@ -273,7 +274,7 @@ namespace PharaohsTouch
 
         private void Update()
         {
-            if (!opening && !MuseumVisitorMenu.IsOpen)
+            if (!MuseumVisitorMenu.IsOpen)
             {
                 if (visitorMode == null) visitorMode = FindFirstObjectByType<AvatarModeManager>();
                 Transform person = visitorMode != null ? visitorMode.ActiveVisitor :
@@ -281,30 +282,20 @@ namespace PharaohsTouch
                 if (person != null)
                 {
                     Vector3 local = transform.InverseTransformPoint(person.position);
-                    bool near = Mathf.Abs(local.x) < 3.1f && Mathf.Abs(local.z) < 3.2f && local.y > -1 && local.y < 3;
-                    if (near && ((Keyboard.current?.fKey.wasPressedThisFrame ?? false) ||
-                        (MuseumVisitorMenu.MouseLookActive && (Mouse.current?.leftButton.wasPressedThisFrame ?? false))))
-                        opening = true;
+                    // Keep the leaves open throughout the doorway and use a
+                    // wider closing range to avoid flickering at the boundary.
+                    float distance = Vector2.Distance(new Vector2(local.x, local.z),
+                        new Vector2(0, -.20f));
+                    if (local.y > -1 && local.y < 3)
+                    {
+                        if (distance <= openDistance) opening = true;
+                        else if (distance >= Mathf.Max(openDistance + .5f, closeDistance)) opening = false;
+                    }
                 }
             }
-            if (!opening) return;
-            doorAngle = Mathf.MoveTowards(doorAngle, 88f, 75f * Time.deltaTime);
+            doorAngle = Mathf.MoveTowards(doorAngle, opening ? 88f : 0f, 75f * Time.deltaTime);
             if (doors[0] != null) doors[0].localRotation = Quaternion.Euler(0, -doorAngle, 0);
             if (doors[1] != null) doors[1].localRotation = Quaternion.Euler(0, doorAngle, 0);
-        }
-
-        private void OnGUI()
-        {
-            if (opening || MuseumVisitorMenu.IsOpen) return;
-            Transform person = visitorMode != null ? visitorMode.ActiveVisitor :
-                visitor != null ? visitor.transform : null;
-            if (person == null) return;
-            Vector3 local = transform.InverseTransformPoint(person.position);
-            if (Mathf.Abs(local.x) >= 3.1f || Mathf.Abs(local.z) >= 3.2f || local.y <= -1 || local.y >= 3) return;
-            var style = new GUIStyle(GUI.skin.label) { fontSize = 20, fontStyle = FontStyle.Bold,
-                alignment = TextAnchor.MiddleCenter };
-            style.normal.textColor = new Color(1f, .83f, .48f);
-            GUI.Label(new Rect(Screen.width / 2f - 180, Screen.height * .72f, 360, 40), "Press F to open the museum doors", style);
         }
 
         private void OnDestroy()

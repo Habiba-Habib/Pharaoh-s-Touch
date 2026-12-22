@@ -17,10 +17,12 @@ try:
     from .gesture_detection import Gesture, GestureClassifier
     from .tcp_client import GestureMessage, GestureTcpClient
     from .palm_walk import PalmWalk
+    from .pointer_filter import PointerFilter
 except ImportError:
     from gesture_detection import Gesture, GestureClassifier
     from tcp_client import GestureMessage, GestureTcpClient
     from palm_walk import PalmWalk
+    from pointer_filter import PointerFilter
 
 class StableGesture:
     """Gesture voting with extra fist activation and release hysteresis."""
@@ -28,6 +30,12 @@ class StableGesture:
         self.history, self.value = deque(maxlen=max(frames, fist_frames)), Gesture.IDLE
         self.frames, self.fist_frames, self.fist_release_frames = frames, fist_frames, fist_release_frames
     def update(self, value):
+        if self.value == Gesture.PINCH and value != Gesture.PINCH:
+            self.value = Gesture.IDLE
+        if value == Gesture.IDLE:
+            self.history.clear()
+            self.value = Gesture.IDLE
+            return self.value
         self.history.append(value)
         # Pinch and two-finger movement are interaction/movement gestures where
         # responsiveness matters. Two agreeing frames still reject a one-frame
@@ -35,6 +43,8 @@ class StableGesture:
         required = 2 if value in (Gesture.PINCH, Gesture.TWO_FINGERS, Gesture.OPEN_PALM) else self.frames
         if value == Gesture.CLOSED_FIST:
             required = self.fist_frames
+        if value == Gesture.THUMBS_DOWN:
+            required = max(5, self.frames)
         if self.value == Gesture.CLOSED_FIST and value != Gesture.CLOSED_FIST:
             required = self.fist_release_frames
         if len(self.history) >= required and all(item == value for item in list(self.history)[-required:]):
@@ -48,25 +58,47 @@ def parse_args():
     p.add_argument("--stop-file", help=argparse.SUPPRESS)
     return p.parse_args()
 
+def open_camera(camera_index):
+    """Try Windows capture backends and require a usable frame."""
+    for backend in (cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY):
+        camera = cv2.VideoCapture(camera_index, backend)
+        if camera.isOpened():
+            camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+            camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+            camera.set(cv2.CAP_PROP_FPS, 30)
+            camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            for _ in range(10):
+                ok, frame = camera.read()
+                if ok and frame is not None:
+                    print(f"Webcam {camera_index} ready (backend {backend}).", flush=True)
+                    return camera
+                time.sleep(.05)
+        camera.release()
+    return None
+
 def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file=None):
     hands_api, classifier, stable = mp.solutions.hands, GestureClassifier(), StableGesture()
     palm_walk = PalmWalk()
+    pointer_filter = PointerFilter()
     transport = None if no_network else GestureTcpClient(host, port)
-    camera = cv2.VideoCapture(camera_index, cv2.CAP_DSHOW)
-    if not camera.isOpened(): print(f"ERROR: Could not open webcam {camera_index}", file=sys.stderr); return 1
-    # Keep latency low on typical Windows laptops. Gesture recognition does not
-    # need a high-resolution camera feed, and a one-frame buffer avoids acting
-    # on stale frames when Unity is rendering at the same time.
-    camera.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-    camera.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
-    camera.set(cv2.CAP_PROP_FPS, 30)
-    camera.set(cv2.CAP_PROP_BUFFERSIZE, 1)
-    sx = sy = .5; previous_x = previous_y = None
+    camera = open_camera(camera_index)
+    if camera is None:
+        print(f"ERROR: Could not read webcam {camera_index}. Check Windows camera permissions and close other camera apps.", file=sys.stderr)
+        return 1
+    sx = sy = .5
     last_logged_gesture, last_log_time = None, 0.0
     last_sent_gesture, last_send_time = None, 0.0
     pending_dx = pending_dy = 0.0
+    steer_x = .5
+    last_palm_time = float("-inf")
     send_interval = 1.0 / 20.0
+    window = "Pharaoh's Touch - Gesture Service"
     try:
+        cv2.namedWindow(window, cv2.WINDOW_NORMAL)
+        cv2.resizeWindow(window, 480, 360)
+        cv2.moveWindow(window, 30, 80)
+        preview_started = time.monotonic()
+        preview_on_top = False
         with hands_api.Hands(static_image_mode=False, max_num_hands=1,
                              model_complexity=0,
                              min_detection_confidence=.65,
@@ -74,7 +106,9 @@ def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file
             while True:
                 if stop_file and os.path.exists(stop_file): return 0
                 ok, frame = camera.read()
-                if not ok: return 1
+                if not ok:
+                    print("ERROR: Webcam stopped returning frames.", file=sys.stderr)
+                    return 1
                 frame = cv2.flip(frame, 1)
                 result = hands.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
                 tracked = result.multi_hand_landmarks or []
@@ -82,20 +116,31 @@ def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file
                 landmarks = tracked[0].landmark if tracked else None
                 raw_gesture = classifier.classify(landmarks)
                 gesture = stable.update(raw_gesture)
+                # Do not keep aiming at a moving fingertip while the pinch
+                # is being confirmed over its two frames.
+                if gesture == Gesture.POINT and raw_gesture != Gesture.POINT:
+                    gesture = Gesture.IDLE
+                if gesture == Gesture.OPEN_PALM and raw_gesture != Gesture.OPEN_PALM:
+                    gesture = Gesture.IDLE
+                if raw_gesture == Gesture.PINCH and gesture != Gesture.PINCH:
+                    gesture = Gesture.IDLE
+                if gesture == Gesture.THUMBS_DOWN and raw_gesture != Gesture.THUMBS_DOWN:
+                    gesture = Gesture.IDLE
+                now = time.monotonic()
                 dx = dy = 0.0
                 if tracked:
-                    # Index fingertip is the on-screen pointer used by pinch selection.
-                    point = tracked[0].landmark[8]; sx = sx*.62 + point.x*.38; sy = sy*.62 + point.y*.38
-                    if previous_x is not None and abs(sx-previous_x) < .12: dx = sx-previous_x
-                    if previous_y is not None and abs(sy-previous_y) < .12: dy = sy-previous_y
-                    previous_x, previous_y = sx, sy
-                else: previous_x = previous_y = None
-                name = gesture.value.lower()
-                now = time.monotonic()
-                walk = 0.0
-                if gesture == Gesture.OPEN_PALM and landmarks:
-                    walk = palm_walk.update(landmarks, frame.shape[1], frame.shape[0], now)
+                    point = tracked[0].landmark[8]
+                    sx, sy, dx, dy = pointer_filter.update(point.x, point.y, now)
                 else:
+                    pointer_filter.lost()
+                    pending_dx = pending_dy = 0.0
+                name = gesture.value.lower()
+                walk = 0.0
+                if gesture == Gesture.OPEN_PALM and raw_gesture == Gesture.OPEN_PALM and landmarks:
+                    walk = palm_walk.update(landmarks, frame.shape[1], frame.shape[0], now)
+                    steer_x = sum(landmarks[i].x for i in (0, 5, 9, 13, 17)) / 5
+                    last_palm_time = now
+                elif not tracked or now - last_palm_time > .3:
                     palm_walk.reset()
                 pending_dx += dx
                 pending_dy += dy
@@ -106,6 +151,7 @@ def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file
                     message = GestureMessage(
                         gesture=name, x=sx, y=sy, dx=pending_dx, dy=pending_dy,
                         active=bool(tracked), confidence=.9 if tracked else 0, walk=walk,
+                        steer_x=steer_x, has_steering=gesture == Gesture.OPEN_PALM and raw_gesture == Gesture.OPEN_PALM,
                     )
                     connected = transport.send(message) if transport else False
                     pending_dx = pending_dy = 0.0
@@ -122,7 +168,16 @@ def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file
                     hint = "Hold palm at middle distance" if palm_walk.baseline is None else f"Walk: {walk:+.2f}  |  closer = forward"
                     cv2.putText(frame, hint, (16, frame.shape[0] - 18),
                                 cv2.FONT_HERSHEY_SIMPLEX, .55, (80, 240, 120), 2)
-                cv2.imshow("Pharaoh's Touch - Gesture Service", frame)
+                cv2.imshow(window, frame)
+                try:
+                    if not preview_on_top:
+                        cv2.setWindowProperty(window, cv2.WND_PROP_TOPMOST, 1)
+                        preview_on_top = True
+                    elif preview_started and now - preview_started > 2:
+                        cv2.setWindowProperty(window, cv2.WND_PROP_TOPMOST, 0)
+                        preview_started = 0
+                except cv2.error:
+                    preview_on_top = True
                 if cv2.waitKey(1) & 0xFF in (ord('q'), ord('Q'), 27): return 0
     finally:
         camera.release(); cv2.destroyAllWindows()

@@ -29,6 +29,7 @@ namespace PharaohsTouch
         private string lastSelectionDiagnostic = "No selection test yet";
         private Transform selectionOrigin;
         private float maximumSelectionDistance = float.PositiveInfinity;
+        private bool restoreMouseLook;
 
         public Exhibit SelectedExhibit => selected;
         public Exhibit HoveredExhibit => mouseHover;
@@ -99,7 +100,7 @@ namespace PharaohsTouch
             if (mouseHover != null && mouseHover != selected) mouseHover.SetHighlighted(true);
         }
 
-        private Exhibit FindExhibitFromScreen(Vector2 position)
+        private Exhibit FindExhibitFromScreen(Vector2 position, bool allowNearby = true)
         {
             if (visitorCamera == null)
             {
@@ -121,6 +122,7 @@ namespace PharaohsTouch
                 lastSelectionDiagnostic = $"Raycast hit: {exhibit.ArtifactName}";
                 return exhibit;
             }
+            if (!allowNearby) return null;
             Exhibit nearest = null;
             // Webcam pointing is less precise than a mouse. This fallback still
             // requires a visible, in-range exhibit but gives the user a generous
@@ -151,6 +153,13 @@ namespace PharaohsTouch
         {
             Vector2 clamped = new Vector2(Mathf.Clamp01(normalizedPosition.x), Mathf.Clamp01(normalizedPosition.y));
             return FindExhibitFromScreen(new Vector2(clamped.x * Screen.width, clamped.y * Screen.height));
+        }
+
+        public Exhibit FindExhibitUnderPointer(Vector2 normalizedPosition)
+        {
+            return FindExhibitFromScreen(new Vector2(
+                Mathf.Clamp01(normalizedPosition.x) * Screen.width,
+                Mathf.Clamp01(normalizedPosition.y) * Screen.height), false);
         }
 
         /// <summary>
@@ -234,8 +243,10 @@ namespace PharaohsTouch
                 return;
             }
             if (selected == exhibit) return;
+            bool wasMouseLook = MuseumVisitorMenu.MouseLookActive;
             MuseumVisitorMenu.ReleaseMouseLook();
             DeselectExhibit();
+            restoreMouseLook = wasMouseLook;
             selected = exhibit;
             explorationPosition = visitorCamera.transform.position;
             explorationRotation = visitorCamera.transform.rotation;
@@ -299,28 +310,20 @@ namespace PharaohsTouch
             if (inspectionStage != null && inspectionStage.IsActive) inspectionStage.Rotate(delta);
         }
 
-        public bool NavigateExhibit(int direction)
+        public Exhibit FindAdjacentExhibit(int direction)
         {
-            if (selected == null || direction == 0) return false;
+            if (selected == null || direction == 0) return null;
             Exhibit[] exhibits = FindObjectsByType<Exhibit>(FindObjectsSortMode.None);
             System.Array.Sort(exhibits, (a, b) => string.Compare(a.ArtifactName, b.ArtifactName, System.StringComparison.OrdinalIgnoreCase));
             int current = System.Array.IndexOf(exhibits, selected);
-            if (current < 0 || exhibits.Length < 2) return false;
+            if (current < 0 || exhibits.Length < 2) return null;
             int next = (current + (direction > 0 ? 1 : -1) + exhibits.Length) % exhibits.Length;
-            SelectExhibit(exhibits[next]);
-            return true;
+            return exhibits[next];
         }
 
         public bool PlaySelectedAudioGuide()
         {
-            if (selected == null) return false;
-            AudioSource source = selected.GetComponentInChildren<AudioSource>(true);
-            if (source != null && source.clip != null)
-            {
-                source.Play();
-                return true;
-            }
-            return MuseumVisitorMenu.PlayGuide(selected);
+            return selected != null && MuseumVisitorMenu.PlayGuide(selected);
         }
 
         public void ZoomExhibit(float amount)
@@ -357,6 +360,8 @@ namespace PharaohsTouch
             infoPanel?.SetInspectionReplacement(false);
             selected.SetHighlighted(false);
             selected = null;
+            if (restoreMouseLook) MuseumVisitorMenu.ResumeMouseLook();
+            restoreMouseLook = false;
             visitorCamera.transform.SetPositionAndRotation(explorationPosition, explorationRotation);
             if (movement != null) movement.SetInputEnabled(true);
             infoPanel?.ShowNone();

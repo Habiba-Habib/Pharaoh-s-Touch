@@ -15,6 +15,8 @@ class GestureMessage:
     confidence: float = 0.0
     timestamp: float = 0.0
     walk: float = 0.0
+    steer_x: float = 0.5
+    has_steering: bool = False
 
 class GestureTcpClient:
     def __init__(self, host: str = "127.0.0.1", port: int = 5055) -> None:

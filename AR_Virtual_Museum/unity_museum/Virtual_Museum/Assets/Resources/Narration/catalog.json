@@ -1,0 +1,46 @@
+{
+  "entries": [
+    {
+      "id": "CanopicChestofTutankhamun",
+      "name": "Canopic Chest of Tutankhamun",
+      "period": "New Kingdom, 18th Dynasty, reign of Tutankhamun. The original chest was made of calcite, often called Egyptian alabaster.",
+      "description": "The chest was divided into four compartments for miniature coffins containing the king's preserved internal organs. This model represents the chest only; the large gilded outer shrine and its surrounding goddesses are not included.",
+      "significance": "Canopic equipment protected the organs needed for the king's continued existence after death. Each compartment held a miniature gold coffin."
+    },
+    {
+      "id": "TutankhamunFuneraryBedModelIdentityUnverified",
+      "name": "Tutankhamun Funerary Bed (Model Identity Unverified)",
+      "period": "New Kingdom context. The exact couch represented by this model is unverified. Tutankhamun's ritual couches included stuccoed, gilded wood.",
+      "description": "This visible object is a funerary bed, not a royal chariot. Ritual couches from Tutankhamun's tomb used animal-shaped forms and belonged to the equipment prepared for the king's burial and journey into the afterlife.",
+      "significance": "Such couches joined practical furniture with religious imagery connected to rebirth and protection. Three ritual funerary couches were found in Tutankhamun's antechamber."
+    },
+    {
+      "id": "TutankhamunsGoldenFuneraryMask",
+      "name": "Tutankhamun's Golden Funerary Mask",
+      "period": "New Kingdom, 18th Dynasty, reign of Tutankhamun (c. 1332-1323 BCE)",
+      "description": "Gold funerary mask associated with Tutankhamun. This digital asset is an artist reconstruction and not a verified museum scan.",
+      "significance": "The mask is among the best-known objects associated with Tutankhamun's burial. Interpretive wording should be verified against an approved museum source before release."
+    },
+    {
+      "id": "TutankhamunsGoldenThrone",
+      "name": "Tutankhamun's Golden Throne",
+      "period": "New Kingdom, 18th Dynasty, reign of Tutankhamun. The original is wood covered with gold and silver, with glass, faience and semiprecious-stone decoration.",
+      "description": "The throne's back panel depicts the queen attending the seated king beneath rays of the sun. Its rich inlay and protective royal imagery identify it as ceremonial furniture made for the young pharaoh.",
+      "significance": "The throne combines court life, kingship and protective symbolism in one object. Lion heads project from the seat, while winged serpents form the arms."
+    },
+    {
+      "id": "TutankhamunsMeteoricIronDagger",
+      "name": "Tutankhamun's Meteoric-Iron Dagger",
+      "period": "This exhibit belongs to the museum's Tutankhamun collection.",
+      "description": "This digital exhibit is presented as part of the virtual museum.",
+      "significance": "Additional interpretation is unavailable in this guide."
+    },
+    {
+      "id": "UshabtiFigure",
+      "name": "Ushabti Figure",
+      "period": "The exact date and provenance of this model are unverified. The original material represented by this digital model is undocumented.",
+      "description": "Ushabtis were small funerary figures placed in tombs. They were intended to act on behalf of the deceased when work was required in the afterlife. The exact identity of this supplied digital model is unverified.",
+      "significance": "Their inscriptions and tools connected them with service, agriculture and the continuing needs of the dead. By the end of the New Kingdom, a set could include 365 workers and 36 overseers."
+    }
+  ]
+}

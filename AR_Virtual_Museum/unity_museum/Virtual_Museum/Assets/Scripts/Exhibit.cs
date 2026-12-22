@@ -20,10 +20,11 @@ namespace PharaohsTouch
         private Renderer[] renderers;
         private MaterialPropertyBlock block;
 
-        public string ArtifactName => artifactName;
-        public string HistoricalPeriod => historicalPeriod;
-        public string Description => description;
-        public string Significance => significance;
+        public NarrationEntry Narration => NarrationCatalog.Find(artifactName);
+        public string ArtifactName => Narration?.name ?? artifactName;
+        public string HistoricalPeriod => Narration?.period ?? historicalPeriod;
+        public string Description => Narration?.description ?? description;
+        public string Significance => Narration?.significance ?? significance;
         public Transform RotatableRoot => rotatableRoot != null ? rotatableRoot : transform;
         public float InspectionRadius => inspectionRadius;
         public bool HasPreferredInspectionDirection => usePreferredInspectionDirection;

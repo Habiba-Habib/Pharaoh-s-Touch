@@ -3,7 +3,7 @@ from math import exp, hypot, log, sqrt
 
 
 class PalmWalk:
-    def __init__(self, calibration_seconds=0.4, dead_zone=0.10, full_speed=0.35):
+    def __init__(self, calibration_seconds=0.3, dead_zone=0.065, full_speed=0.24):
         self.calibration_seconds = calibration_seconds
         self.dead_zone = dead_zone
         self.full_speed = full_speed
@@ -33,7 +33,7 @@ class PalmWalk:
             self.filtered = size
         dt = max(0.0, min(0.2, now - self.last_time))
         self.last_time = now
-        self.filtered += (size - self.filtered) * (1.0 - exp(-dt / 0.12))
+        self.filtered += (size - self.filtered) * (1.0 - exp(-dt / 0.08))
         if self.baseline is None:
             self.samples.append(self.filtered)
             if now - self.started < self.calibration_seconds or len(self.samples) < 3:

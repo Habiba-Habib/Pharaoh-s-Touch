@@ -39,8 +39,8 @@ namespace PharaohsTouch
                 desired = pivot + direction.normalized * permitted;
             }
 
-            float positionBlend = 1f - Mathf.Exp(-positionSharpness * Time.deltaTime);
-            float rotationBlend = 1f - Mathf.Exp(-rotationSharpness * Time.deltaTime);
+            float positionBlend = 1f - Mathf.Exp(-Mathf.Max(positionSharpness, 18f) * Time.deltaTime);
+            float rotationBlend = 1f - Mathf.Exp(-Mathf.Max(rotationSharpness, 22f) * Time.deltaTime);
             transform.position = Vector3.Lerp(transform.position, desired, positionBlend);
             Vector3 lookDirection = pivot - transform.position;
             if (lookDirection.sqrMagnitude > 0.001f)

@@ -27,8 +27,14 @@ namespace PharaohsTouch
         private Exhibit candidateTarget;
         private Exhibit stableTarget;
         private Exhibit lastPointTarget;
-        private float lastPointTime = float.NegativeInfinity, pinchStartedAt;
-        private bool pinchHandled;
+        private float lastPointTime = float.NegativeInfinity;
+        private float fistHeldSince = float.NegativeInfinity;
+        private bool pinchArmed;
+        private bool pointerVisible;
+        private float pendingRotation, pendingZoom;
+        [SerializeField, Min(1f)] private float rotationDegreesPerScreen = 90f;
+        [SerializeField, Min(1f)] private float maximumRotationPerSecond = 65f;
+        [SerializeField, Min(.1f)] private float inspectionSmoothing = 12f;
         private float candidateSince;
         private long processedTotal;
         private float nextRotationLog, nextZoomLog, nextNavigate, nextAudio, nextClose;
@@ -66,6 +72,24 @@ namespace PharaohsTouch
         private void Update()
         {
             DrainMessages();
+            ApplyInspectionMotion();
+        }
+
+        private void ApplyInspectionMotion()
+        {
+            if (interaction == null || !interaction.IsInspecting || MuseumVisitorMenu.IsOpen)
+            {
+                pendingRotation = pendingZoom = 0;
+                return;
+            }
+            float blend = 1f - Mathf.Exp(-inspectionSmoothing * Time.unscaledDeltaTime);
+            float rotation = Mathf.Clamp(pendingRotation * blend,
+                -maximumRotationPerSecond * Time.unscaledDeltaTime, maximumRotationPerSecond * Time.unscaledDeltaTime);
+            float zoom = Mathf.Clamp(pendingZoom * blend, -2f * Time.unscaledDeltaTime, 2f * Time.unscaledDeltaTime);
+            pendingRotation -= rotation;
+            pendingZoom -= zoom;
+            interaction.RotateExhibit(new Vector2(rotation, 0));
+            if (Mathf.Abs(zoom) > .00001f) interaction.ZoomExhibit(zoom);
         }
 
         private void DrainMessages()
@@ -87,6 +111,12 @@ namespace PharaohsTouch
 
         private void ProcessMessage(GestureNetworkMessage message)
         {
+            pointerVisible = message.active && message.confidence >= .55f;
+            if (message.active && message.confidence >= .55f && message.gesture == "thumbs_down")
+            {
+                MuseumVisitorMenu.StopGuide();
+                lastAction = "Audio stopped";
+            }
             if (MuseumVisitorMenu.IsOpen)
             {
                 MuseumVisitorMenu.HandleHomeGesture(message);
@@ -105,7 +135,10 @@ namespace PharaohsTouch
             avatarMotor?.ReceiveGestureHeartbeat(message.active && message.confidence >= 0.55f);
             if (message.confidence < 0.55f)
             {
+                ClearTarget();
+                pendingRotation = pendingZoom = 0f;
                 avatarMotor?.SetMoveIntent(0f);
+                avatarMotor?.SetTurnIntent(0f);
                 firstPerson?.ClearGestureWalk();
                 return;
             }
@@ -117,42 +150,38 @@ namespace PharaohsTouch
 
             bool palmWalk = message.active && currentGesture == "open_palm" && !interaction.IsInspecting;
             float walk = palmWalk ? Mathf.Clamp(message.walk, -1f, 1f) : 0f;
-            float palmSteer = palmWalk ? Mathf.Clamp((message.x - .5f) * 2.5f, -1f, 1f) : 0f;
-            if (Mathf.Abs(palmSteer) < .16f) palmSteer = 0f;
+            float palmSteer = palmWalk ? GestureMotion.Steer(message.has_steering ? message.steer_x : message.x) : 0f;
             if (palmWalk) firstPerson?.SetGestureWalk(walk, palmSteer);
             else firstPerson?.ClearGestureWalk();
 
             bool pinchStarted = currentGesture == "pinch" && previousGesture != "pinch";
             bool thumbsUpStarted = currentGesture == "thumbs_up" && previousGesture != "thumbs_up";
-            bool fistStarted = currentGesture == "closed_fist" && previousGesture != "closed_fist";
             bool canAim = message.active && !interaction.IsInspecting && currentGesture == "point";
             if (canAim)
             {
-                UpdateTarget(new Vector2(message.x, 1f - message.y));
-                if (stableTarget != null && stableTarget == candidateTarget)
+                UpdateTarget(new Vector2(message.x, message.y));
+                if (stableTarget != null && stableTarget == candidateTarget
+                    && Time.unscaledTime - candidateSince >= targetStabilityTime)
                 {
                     lastPointTarget = stableTarget;
                     lastPointTime = Time.unscaledTime;
+                    pinchArmed = true;
                 }
                 else if (candidateTarget == null && Time.unscaledTime - candidateSince >= targetStabilityTime)
                     lastPointTarget = null;
             }
 
-            if (currentGesture != "pinch") pinchHandled = false;
-            if (pinchStarted) pinchStartedAt = Time.unscaledTime;
-            if (currentGesture == "pinch" && message.active && !pinchHandled && !interaction.IsInspecting
-                && Time.unscaledTime - pinchStartedAt <= .7f && Time.unscaledTime >= nextSelection)
+            if (pinchStarted && message.active && !interaction.IsInspecting)
             {
                 // Pinching shifts the fingertip. Prefer the statue that was just pointed at.
-                Exhibit target = Time.unscaledTime - lastPointTime <= 1.2f ? lastPointTarget : null;
-                if (target == null || !interaction.CanSelectExhibit(target))
-                    target = interaction.FindExhibitFromNormalizedScreenWide(new Vector2(message.x, 1f - message.y));
-                if (target != null && interaction.CanSelectExhibit(target))
+                Exhibit target = pinchArmed && Time.unscaledTime - lastPointTime <= 1.2f
+                    ? lastPointTarget : interaction.FindExhibitUnderPointer(pointer);
+                pinchArmed = false;
+                if (target != null && Time.unscaledTime >= nextSelection && interaction.CanSelectExhibit(target))
                 {
                     interaction.SelectExhibit(target);
                     if (interaction.IsInspecting && interaction.SelectedExhibit == target)
                     {
-                        pinchHandled = true;
                         ClearTarget();
                         lastAction = $"Selected {target.ArtifactName}";
                         Debug.Log($"Gesture action: PINCH selected {target.ArtifactName}");
@@ -166,7 +195,7 @@ namespace PharaohsTouch
             }
             if (interaction.IsInspecting && currentGesture == "point" && Mathf.Abs(message.dx) > 0.001f)
             {
-                interaction.RotateExhibit(new Vector2(message.dx * rotationGain, 0f));
+                pendingRotation = Mathf.Clamp(pendingRotation + message.dx * rotationDegreesPerScreen, -15f, 15f);
                 lastAction = "Rotating selected exhibit";
                 if (Time.unscaledTime >= nextRotationLog)
                 {
@@ -182,7 +211,7 @@ namespace PharaohsTouch
             }
             if (interaction.IsInspecting && currentGesture == "two_fingers" && Mathf.Abs(message.dy) > 0.001f)
             {
-                interaction.ZoomExhibit(-message.dy * zoomGain);
+                pendingZoom = Mathf.Clamp(pendingZoom + message.dy * zoomGain, -1f, 1f);
                 lastAction = "Zooming selected exhibit";
                 if (Time.unscaledTime >= nextZoomLog)
                 {
@@ -214,10 +243,14 @@ namespace PharaohsTouch
                 if (interaction.IsInspecting && Mathf.Abs(openPalmTravel) >= openPalmSwipeThreshold && Time.unscaledTime >= nextNavigate)
                 {
                     int direction = openPalmTravel > 0f ? 1 : -1;
-                    if (interaction.NavigateExhibit(direction))
+                    Exhibit adjacent = interaction.FindAdjacentExhibit(direction);
+                    if (adjacent != null)
                     {
-                        lastAction = direction > 0 ? "Navigated to next artifact" : "Navigated to previous artifact";
-                        Debug.Log($"Gesture action: OPEN-PALM SWIPE navigated {(direction > 0 ? "next" : "previous")}");
+                        interaction.DeselectExhibit();
+                        ClearTarget();
+                        stableTarget = adjacent;
+                        stableTarget.SetHighlighted(true);
+                        lastAction = "Point and pinch to open the highlighted artifact";
                     }
                     openPalmTravel = 0f;
                     nextNavigate = Time.unscaledTime + openPalmCooldown;
@@ -247,14 +280,20 @@ namespace PharaohsTouch
                 nextAudio = Time.unscaledTime + 1f;
             }
 
-            if (fistStarted && message.active && Time.unscaledTime >= nextClose)
+            if (currentGesture == "closed_fist" && message.active && interaction.IsInspecting)
             {
-                interaction.DeselectExhibit();
-                ClearTarget();
-                lastAction = "Closed information panel and returned to gallery";
-                Debug.Log("Gesture action: CLOSED FIST return to gallery");
-                nextClose = Time.unscaledTime + openPalmCooldown;
+                if (float.IsNegativeInfinity(fistHeldSince)) fistHeldSince = Time.unscaledTime;
+                if (Time.unscaledTime - fistHeldSince >= .6f && Time.unscaledTime >= nextClose)
+                {
+                    interaction.DeselectExhibit();
+                    ClearTarget();
+                    lastAction = "Closed information panel and returned to gallery";
+                    Debug.Log("Gesture action: CLOSED FIST return to gallery");
+                    nextClose = Time.unscaledTime + openPalmCooldown;
+                    fistHeldSince = float.NegativeInfinity;
+                }
             }
+            else fistHeldSince = float.NegativeInfinity;
         }
 
         private void UpdateTarget(Vector2 normalizedPosition)
@@ -280,6 +319,7 @@ namespace PharaohsTouch
 
         private void ClearTarget()
         {
+            pinchArmed = false;
             if (stableTarget != null && stableTarget != interaction?.SelectedExhibit)
                 stableTarget.SetHighlighted(false);
             stableTarget = candidateTarget = null;
@@ -292,7 +332,7 @@ namespace PharaohsTouch
             if (interaction != null && interaction.IsInspecting && !MuseumVisitorMenu.ShowDiagnostics) return;
             if (!MuseumVisitorMenu.ShowDiagnostics)
             {
-                if (!MuseumVisitorMenu.IsOpen && server != null && server.Connected)
+                if (pointerVisible && !MuseumVisitorMenu.IsOpen && server != null && server.Connected)
                 {
                     Color previous = GUI.color;
                     GUI.color = new Color(1f, .75f, .25f);
@@ -322,6 +362,7 @@ namespace PharaohsTouch
             string parsed = server != null ? server.LastParsedGesture : "none";
             string hit = interaction != null ? interaction.LastSelectionDiagnostic : "Interaction controller missing";
             GUI.Label(new Rect(32,51,410,124), $"Received/parsed: {parsed.ToUpperInvariant()}  Rx/Done/Waiting: {received}/{processedTotal}/{pending}\nBridge gesture: {currentGesture.ToUpperInvariant()}\nTarget: {target}\nSelected: {selected}\nHit test: {hit}\nAction: {lastAction}", detailStyle);
+            if (!pointerVisible) return;
             float cursorX = Mathf.Clamp01(pointer.x) * Screen.width;
             float cursorY = (1f - Mathf.Clamp01(pointer.y)) * Screen.height;
             GUI.color = new Color(1f, .72f, .2f, .9f);

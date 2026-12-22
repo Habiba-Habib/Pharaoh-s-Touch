@@ -160,6 +160,10 @@ namespace PharaohsTouch
         }
 
         public static void ReleaseMouseLook() => SetMouseLook(false);
+        public static void ResumeMouseLook()
+        {
+            if (!IsOpen && Application.isFocused) SetMouseLook(true);
+        }
 
         private void OnApplicationFocus(bool focused)
         {
@@ -190,9 +194,9 @@ namespace PharaohsTouch
         public static bool PlayGuide(Exhibit exhibit)
         {
             if (instance == null || instance.player == null || exhibit == null) return false;
-            AudioClip clip = Resources.Load<AudioClip>("AudioGuides/" + GuideKey(exhibit));
+            StopGuide();
+            AudioClip clip = NarrationCatalog.Clip(exhibit.Narration);
             if (clip == null) return false;
-            instance.player.Stop();
             instance.player.clip = clip;
             instance.player.Play();
             instance.playingExhibit = exhibit;
@@ -204,6 +208,7 @@ namespace PharaohsTouch
             if (instance != null && instance.player != null)
             {
                 instance.player.Stop();
+                instance.player.clip = null;
                 instance.playingExhibit = null;
             }
         }
@@ -284,8 +289,11 @@ namespace PharaohsTouch
             if (GUI.Button(new Rect(106, h - 52, 95, 34), "Settings", link)) OpenPage(Page.Settings);
             if (GUI.Button(new Rect(203, h - 52, 105, 34), "Gestures", link)) OpenPage(Page.Gestures);
             if (!MouseLookActive && (interaction == null || !interaction.IsInspecting))
-                GUI.Label(new Rect(w / 2 - 290, h - 49, 580, 30),
-                    "WASD  Walk    ·    Q / E  Turn    ·    H  Gesture help", hint);
+            {
+                if (GUI.Button(new Rect(w / 2 - 290, h - 49, 190, 30), "Resume mouse look", link))
+                    ResumeMouseLook();
+                GUI.Label(new Rect(w / 2 - 95, h - 49, 385, 30), "WASD Walk · Q / E Turn", hint);
+            }
             if (avatarMode != null && (interaction == null || !interaction.IsInspecting) &&
                 GUI.Button(new Rect(w - 280, h - 52, 260, 34),
                     avatarMode.AvatarModeEnabled ? "F8 · Switch view (Third person)" : "F8 · Switch view (First person)", link))
@@ -571,6 +579,7 @@ namespace PharaohsTouch
                     Vector2 tip = open[i] ? extended[i] : folded[i];
                     if (gesture == 1 && (i == 0 || i == 1)) tip = new Vector2(.32f,.39f);
                     if (gesture == 5 && i == 0) tip = new Vector2(.17f,.16f);
+                    if (gesture == 7 && i == 0) tip = new Vector2(.18f,.91f);
                     lines.Add((wrist, bases[i]));
                     Vector2 bend = Vector2.Lerp(bases[i], tip, .55f);
                     if (!open[i] && !(gesture == 1 && i < 2)) bend.y -= .065f;

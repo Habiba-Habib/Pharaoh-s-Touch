@@ -71,9 +71,32 @@ class GestureClassifierTests(unittest.TestCase):
             Gesture.THUMBS_UP,
         )
 
+    def test_thumbs_down_requires_curled_fingers(self) -> None:
+        self.assertEqual(self.classifier.classify(hand(thumb=(.25, .95))), Gesture.THUMBS_DOWN)
+        self.assertNotEqual(self.classifier.classify(hand(extended=(8, 12, 16, 20),
+                                                       thumb=(.25, .95))), Gesture.THUMBS_DOWN)
+        self.assertEqual(self.classifier.classify(None), Gesture.IDLE)
+
     def test_pinch_has_priority(self) -> None:
         points = hand(extended=(8,), thumb=(0.5, 0.35))
         self.assertEqual(self.classifier.classify(points), Gesture.PINCH)
+
+    def test_pinch_holds_until_release(self) -> None:
+        points = hand(extended=(8,), thumb=(0.5, 0.35))
+        self.assertEqual(self.classifier.classify(points), Gesture.PINCH)
+        points[4] = Point(.55, .35)
+        self.assertEqual(self.classifier.classify(points), Gesture.PINCH)
+        points[4] = Point(.75, .35)
+        self.assertNotEqual(self.classifier.classify(points), Gesture.PINCH)
+        points[4] = Point(.55, .35)
+        self.assertNotEqual(self.classifier.classify(points), Gesture.PINCH)
+
+    def test_tracking_loss_releases_pinch(self) -> None:
+        points = hand(extended=(8,), thumb=(0.5, 0.35))
+        self.assertEqual(self.classifier.classify(points), Gesture.PINCH)
+        self.classifier.classify(None)
+        points[4] = Point(.55, .35)
+        self.assertNotEqual(self.classifier.classify(points), Gesture.PINCH)
 
     def test_invalid_landmark_count(self) -> None:
         with self.assertRaises(ValueError):

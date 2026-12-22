@@ -155,7 +155,7 @@ namespace PharaohsTouch
 
         private Vector2 HomeGuiPosition(Vector2 normalized)
         {
-            Vector3 pixel = new Vector3(normalized.x * Screen.width, normalized.y * Screen.height, 0);
+            Vector3 pixel = new Vector3(normalized.x * Screen.width, (1f - normalized.y) * Screen.height, 0);
             Vector3 local = GUI.matrix.inverse.MultiplyPoint3x4(pixel);
             return new Vector2(local.x, local.y);
         }

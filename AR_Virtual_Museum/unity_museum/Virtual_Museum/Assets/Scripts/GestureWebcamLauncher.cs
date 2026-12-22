@@ -14,6 +14,9 @@ namespace PharaohsTouch
         private Process service;
         private string stopFile;
         private volatile string lastError;
+        private volatile bool cameraReady;
+        private bool reportedReady, reportedDelay;
+        private float launchedAt;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void Install()
@@ -85,7 +88,10 @@ namespace PharaohsTouch
                 RedirectStandardOutput = true, RedirectStandardError = true
             };
             service = new Process { StartInfo = start };
-            service.OutputDataReceived += (_, __) => { };
+            service.OutputDataReceived += (_, e) => {
+                if (e.Data != null && e.Data.StartsWith("Webcam ") && e.Data.Contains(" ready "))
+                    cameraReady = true;
+            };
             service.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) lastError = e.Data; };
             try
             {
@@ -100,11 +106,26 @@ namespace PharaohsTouch
                 throw;
             }
             UnityEngine.Debug.Log("Museum webcam service started.");
+            launchedAt = Time.realtimeSinceStartup;
         }
 
         private void Update()
         {
-            if (service == null || !service.HasExited) return;
+            if (service == null) return;
+            if (!service.HasExited)
+            {
+                if (cameraReady && !reportedReady)
+                {
+                    reportedReady = true;
+                    UnityEngine.Debug.Log("Museum webcam is ready.");
+                }
+                if (!cameraReady && !reportedDelay && Time.realtimeSinceStartup - launchedAt > 10f)
+                {
+                    reportedDelay = true;
+                    UnityEngine.Debug.LogWarning("Museum webcam has not opened yet. Check Windows camera permissions and close other camera apps.");
+                }
+                return;
+            }
             if (service.ExitCode != 0)
                 UnityEngine.Debug.LogWarning("Museum webcam service exited. " + lastError);
             service.Dispose();

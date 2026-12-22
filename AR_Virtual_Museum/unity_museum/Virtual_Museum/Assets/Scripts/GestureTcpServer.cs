@@ -14,7 +14,8 @@ namespace PharaohsTouch
     {
         public string gesture = "idle";
         public float x = 0.5f, y = 0.5f, dx, dy, zoom, confidence, timestamp, walk;
-        public bool active;
+        public float steer_x = 0.5f;
+        public bool active, has_steering;
     }
 
     public sealed class GestureTcpServer : MonoBehaviour

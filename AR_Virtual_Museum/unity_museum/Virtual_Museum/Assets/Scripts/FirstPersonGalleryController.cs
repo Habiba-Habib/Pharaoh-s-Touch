@@ -20,14 +20,15 @@ namespace PharaohsTouch
     public sealed class FirstPersonGalleryController : MonoBehaviour
     {
         [SerializeField] private Camera viewCamera;
-        [SerializeField] private float moveSpeed = 3.2f;
+        [SerializeField] private float moveSpeed = 2.4f;
         [SerializeField] private float gravity = -18f;
-        [SerializeField] private float acceleration = 10f;
+        [SerializeField] private float acceleration = 3f;
         private CharacterController controller;
         private Vector3 planarVelocity;
         private float pitch, targetPitch, targetYaw, verticalVelocity;
         private bool inputEnabled = true;
         private float gestureWalk, gestureSteer;
+        private float gestureTurnRate;
         private float lastWalkMessage = float.NegativeInfinity;
 
         public void SetGestureWalk(float walk, float steer)
@@ -95,7 +96,7 @@ namespace PharaohsTouch
                 float turn = 0;
                 if (keyboard.eKey.isPressed || keyboard.rightArrowKey.isPressed) turn += 1;
                 if (keyboard.qKey.isPressed || keyboard.leftArrowKey.isPressed) turn -= 1;
-                targetYaw += turn * 95f * Time.deltaTime;
+                targetYaw += turn * 140f * Time.deltaTime;
             }
 
             if (mouse != null && (MuseumVisitorMenu.MouseLookActive || mouse.rightButton.isPressed))
@@ -107,17 +108,22 @@ namespace PharaohsTouch
             if (Time.unscaledTime - lastWalkMessage < .35f)
             {
                 if (move.sqrMagnitude < .01f) move.y = gestureWalk;
-                targetYaw += gestureSteer * 95f * Time.deltaTime;
+                gestureTurnRate = Mathf.MoveTowards(gestureTurnRate,
+                    gestureSteer * GestureMotion.TurnDegreesPerSecond * MuseumVisitorMenu.LookSensitivity, GestureMotion.TurnAcceleration * Time.deltaTime);
             }
-            float lookBlend = 1f - Mathf.Exp(-22f * Time.deltaTime);
+            else gestureTurnRate = Mathf.MoveTowards(gestureTurnRate, 0, GestureMotion.TurnAcceleration * Time.deltaTime);
+            targetYaw += gestureTurnRate * Time.deltaTime;
+            float lookBlend = 1f - Mathf.Exp(-14f * Time.deltaTime);
             float yaw = Mathf.LerpAngle(transform.eulerAngles.y, targetYaw, lookBlend);
             transform.rotation = Quaternion.Euler(0, yaw, 0);
             pitch = Mathf.Lerp(pitch, targetPitch, lookBlend);
             if (viewCamera != null) viewCamera.transform.localRotation = Quaternion.Euler(pitch, 0, 0);
 
             Vector3 desired = (transform.forward * move.y + transform.right * move.x);
-            desired = Vector3.ClampMagnitude(desired, 1f) * moveSpeed * MuseumVisitorMenu.WalkSpeed;
-            planarVelocity = Vector3.MoveTowards(planarVelocity, desired, acceleration * Time.deltaTime);
+            desired = Vector3.ClampMagnitude(desired, 1f) * Mathf.Min(moveSpeed, 2.4f) * MuseumVisitorMenu.WalkSpeed;
+            float rate = desired.sqrMagnitude > planarVelocity.sqrMagnitude
+                ? Mathf.Min(acceleration, GestureMotion.WalkAcceleration) : GestureMotion.WalkDeceleration;
+            planarVelocity = Vector3.MoveTowards(planarVelocity, desired, rate * Time.deltaTime);
             if (controller.isGrounded && verticalVelocity < 0) verticalVelocity = -2f;
             verticalVelocity += gravity * Time.deltaTime;
             controller.Move((planarVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);

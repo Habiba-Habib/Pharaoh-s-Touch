@@ -27,6 +27,7 @@ class Gesture(str, Enum):
     POINT = "POINT"
     TWO_FINGERS = "TWO_FINGERS"
     THUMBS_UP = "THUMBS_UP"
+    THUMBS_DOWN = "THUMBS_DOWN"
     CLOSED_FIST = "CLOSED_FIST"
     IDLE = "IDLE"
 
@@ -44,13 +45,14 @@ class GestureClassifier:
 
     def __init__(
         self,
-        pinch_threshold: float = 0.085,
+        pinch_threshold: float = 0.105,
         finger_margin: float = 0.012,
         thumb_spread_threshold: float = 0.075,
     ) -> None:
         self.pinch_threshold = pinch_threshold
         self.finger_margin = finger_margin
         self.thumb_spread_threshold = thumb_spread_threshold
+        self._pinching = False
 
     @staticmethod
     def _distance(a: Landmark, b: Landmark) -> float:
@@ -100,11 +102,20 @@ class GestureClassifier:
                 points in MediaPipe Hands order.
         """
         if landmarks is None:
+            self._pinching = False
             return Gesture.IDLE
         if len(landmarks) != 21:
             raise ValueError("Expected exactly 21 MediaPipe hand landmarks")
 
-        if self._distance(landmarks[4], landmarks[8]) < self.pinch_threshold:
+        # Scale to the hand so a pinch works at different camera distances.
+        # The wider release threshold avoids repeated edges near contact.
+        palm_size = max(self._distance(landmarks[5], landmarks[17]),
+                        self._distance(landmarks[0], landmarks[9]))
+        close = min(self.pinch_threshold, max(.025, palm_size * .38))
+        threshold = min(self.pinch_threshold * 1.5, close * 1.65) if self._pinching else close
+        index_reaches = self._distance(landmarks[8], landmarks[5]) > palm_size * .38
+        self._pinching = index_reaches and self._distance(landmarks[4], landmarks[8]) < threshold
+        if self._pinching:
             return Gesture.PINCH
 
         index, middle, ring, pinky = self.finger_states(landmarks)
@@ -124,6 +135,14 @@ class GestureClassifier:
         # "not extended". The thumb is deliberately permissive because it may
         # rest beside or across the fingers at different camera angles.
         if min(curls) >= 0.52:
+            thumb_down = (
+                landmarks[4].y > landmarks[3].y + 0.06
+                and landmarks[4].y > landmarks[5].y + 0.08
+                and self._distance(landmarks[4], landmarks[5]) > 0.10
+                and self._distance(landmarks[4], landmarks[17]) > 0.08
+            )
+            if thumb_down:
+                return Gesture.THUMBS_DOWN
             thumb_points_up = (
                 landmarks[4].y < landmarks[3].y - 0.06
                 and landmarks[4].y < landmarks[5].y - 0.08

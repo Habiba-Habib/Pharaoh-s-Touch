@@ -19,6 +19,14 @@ namespace PharaohsTouch
         private float movement;
         private float phase;
         private Vector3 torsoBaseScale = Vector3.one;
+        private Transform leftKnee, rightKnee;
+        private float smoothedMovement;
+
+        public void ConfigureKnees(Transform left, Transform right)
+        {
+            leftKnee = left;
+            rightKnee = right;
+        }
 
         public void Configure(Transform leftArmTransform, Transform rightArmTransform, Transform leftLegTransform, Transform rightLegTransform, Transform torsoTransform)
         {
@@ -39,13 +47,18 @@ namespace PharaohsTouch
 
         private void LateUpdate()
         {
-            float magnitude = Mathf.Abs(movement);
+            smoothedMovement = Mathf.MoveTowards(smoothedMovement, movement, 3f * Time.deltaTime);
+            float magnitude = Mathf.Abs(smoothedMovement);
             phase += Time.deltaTime * Mathf.Lerp(1.4f, walkFrequency, magnitude);
-            float swing = Mathf.Sin(phase) * limbSwing * movement;
+            float swing = Mathf.Sin(phase) * limbSwing * smoothedMovement;
             if (leftArm != null) leftArm.localRotation = Quaternion.Euler(swing, 0f, 0f);
             if (rightArm != null) rightArm.localRotation = Quaternion.Euler(-swing, 0f, 0f);
             if (leftLeg != null) leftLeg.localRotation = Quaternion.Euler(-swing, 0f, 0f);
             if (rightLeg != null) rightLeg.localRotation = Quaternion.Euler(swing, 0f, 0f);
+            if (leftKnee != null) leftKnee.localRotation = Quaternion.Euler(
+                Mathf.Max(0, Mathf.Cos(phase) * smoothedMovement) * 19f, 0, 0);
+            if (rightKnee != null) rightKnee.localRotation = Quaternion.Euler(
+                Mathf.Max(0, -Mathf.Cos(phase) * smoothedMovement) * 19f, 0, 0);
             if (torso != null)
             {
                 float breathe = 1f + Mathf.Sin(phase * 0.65f) * idleBreathing;
