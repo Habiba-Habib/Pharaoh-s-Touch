@@ -18,11 +18,13 @@ try:
     from .tcp_client import GestureMessage, GestureTcpClient
     from .palm_walk import PalmWalk
     from .pointer_filter import PointerFilter
+    from .palm_steering import PalmSteering
 except ImportError:
     from gesture_detection import Gesture, GestureClassifier
     from tcp_client import GestureMessage, GestureTcpClient
     from palm_walk import PalmWalk
     from pointer_filter import PointerFilter
+    from palm_steering import PalmSteering
 
 class StableGesture:
     """Gesture voting with extra fist activation and release hysteresis."""
@@ -80,6 +82,7 @@ def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file
     hands_api, classifier, stable = mp.solutions.hands, GestureClassifier(), StableGesture()
     palm_walk = PalmWalk()
     pointer_filter = PointerFilter()
+    steering = PalmSteering()
     transport = None if no_network else GestureTcpClient(host, port)
     camera = open_camera(camera_index)
     if camera is None:
@@ -136,12 +139,15 @@ def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file
                     pending_dx = pending_dy = 0.0
                 name = gesture.value.lower()
                 walk = 0.0
+                turn = 0.0
                 if gesture == Gesture.OPEN_PALM and raw_gesture == Gesture.OPEN_PALM and landmarks:
                     walk = palm_walk.update(landmarks, frame.shape[1], frame.shape[0], now)
                     steer_x = sum(landmarks[i].x for i in (0, 5, 9, 13, 17)) / 5
+                    turn = steering.update(steer_x, now)
                     last_palm_time = now
                 elif not tracked or now - last_palm_time > .3:
                     palm_walk.reset()
+                    steering.reset()
                 pending_dx += dx
                 pending_dy += dy
                 gesture_changed = name != last_sent_gesture
@@ -152,6 +158,7 @@ def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file
                         gesture=name, x=sx, y=sy, dx=pending_dx, dy=pending_dy,
                         active=bool(tracked), confidence=.9 if tracked else 0, walk=walk,
                         steer_x=steer_x, has_steering=gesture == Gesture.OPEN_PALM and raw_gesture == Gesture.OPEN_PALM,
+                        turn=turn, has_turn=True,
                     )
                     connected = transport.send(message) if transport else False
                     pending_dx = pending_dy = 0.0

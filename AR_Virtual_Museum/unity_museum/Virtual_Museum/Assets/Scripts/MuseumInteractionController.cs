@@ -244,8 +244,9 @@ namespace PharaohsTouch
             }
             if (selected == exhibit) return;
             bool wasMouseLook = MuseumVisitorMenu.MouseLookActive;
-            MuseumVisitorMenu.ReleaseMouseLook();
+            if (selected != null) wasMouseLook |= restoreMouseLook;
             DeselectExhibit();
+            MuseumVisitorMenu.ReleaseMouseLook();
             restoreMouseLook = wasMouseLook;
             selected = exhibit;
             explorationPosition = visitorCamera.transform.position;
