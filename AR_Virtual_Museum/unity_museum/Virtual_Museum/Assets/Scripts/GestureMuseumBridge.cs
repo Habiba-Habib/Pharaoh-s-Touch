@@ -12,7 +12,9 @@ namespace PharaohsTouch
         [SerializeField, Range(0.05f, 1f)] private float openPalmCooldown = 0.65f;
         [SerializeField] private float zoomGain = 5f;
         [SerializeField, Range(0.05f, 0.5f)] private float targetStabilityTime = 0.08f;
-        [SerializeField, Range(0.03f, 0.3f)] private float openPalmSwipeThreshold = 0.09f;
+        [SerializeField, Range(0.03f, 0.3f)] private float openPalmSwipeThreshold = 0.18f;
+        [SerializeField, Range(0.1f, 1f)] private float openPalmSwipeSettleTime = 0.25f;
+        [SerializeField, Range(0.3f, 2f)] private float openPalmNavigationCooldown = 1.0f;
         [SerializeField, Range(0.05f, 1f)] private float openPalmWalkActivationTime = 0.12f;
         [SerializeField, Range(0.05f, 1f)] private float twoFingerWalkActivationTime = 0.12f;
         [SerializeField, Range(0.01f, 0.15f)] private float twoFingerMovementTolerance = 0.055f;
@@ -26,9 +28,12 @@ namespace PharaohsTouch
         private Exhibit lastPointTarget;
         private float lastPointTime = float.NegativeInfinity;
         private float fistHeldSince = float.NegativeInfinity;
+        private bool fistRequiresRelease;
         private float lastPalmAt = float.NegativeInfinity;
         private bool pinchArmed;
         private bool pointerVisible;
+        private bool inspectionPinchPending;
+        private float inspectionPinchAt = float.NegativeInfinity;
         private float pendingRotation, pendingZoom;
         [SerializeField, Min(1f)] private float rotationDegreesPerScreen = 360f;
         [SerializeField, Min(1f)] private float maximumRotationPerSecond = 240f;
@@ -52,6 +57,18 @@ namespace PharaohsTouch
         public bool HasTrackedHand => pointerVisible && server != null && server.Connected &&
             Time.unscaledTime - lastMessageTime < .35f;
         public string DetectedGesture => HasTrackedHand ? currentGesture : "idle";
+        public bool InspectionPointerActive => HasTrackedHand && interaction != null && interaction.IsInspecting;
+        public Vector2 InspectionPointerPosition => new Vector2(
+            Mathf.Clamp01(Mathf.InverseLerp(.12f, .88f, pointer.x)) * 1440f,
+            (1f - Mathf.Clamp01(Mathf.InverseLerp(.10f, .90f, pointer.y))) * 900f);
+
+        public bool ConsumeInspectionPinch(Rect target)
+        {
+            if (!inspectionPinchPending || Time.unscaledTime - inspectionPinchAt > .65f ||
+                !target.Contains(InspectionPointerPosition)) return false;
+            inspectionPinchPending = false;
+            return true;
+        }
 
         public void Configure(GestureTcpServer tcpServer, MuseumInteractionController controller)
         { server = tcpServer; interaction = controller; }
@@ -69,7 +86,9 @@ namespace PharaohsTouch
             rotationDegreesPerScreen = Mathf.Max(rotationDegreesPerScreen, 360f);
             maximumRotationPerSecond = Mathf.Max(maximumRotationPerSecond, 240f);
             targetStabilityTime = Mathf.Min(targetStabilityTime, 0.08f);
-            openPalmSwipeThreshold = Mathf.Min(openPalmSwipeThreshold, .065f);
+            openPalmSwipeThreshold = Mathf.Max(openPalmSwipeThreshold, .18f);
+            openPalmSwipeSettleTime = Mathf.Max(openPalmSwipeSettleTime, .25f);
+            openPalmNavigationCooldown = Mathf.Max(openPalmNavigationCooldown, 1f);
             openPalmWalkActivationTime = Mathf.Min(openPalmWalkActivationTime, 0.12f);
             twoFingerWalkActivationTime = Mathf.Min(twoFingerWalkActivationTime, 0.12f);
             twoFingerMovementTolerance = Mathf.Max(twoFingerMovementTolerance, 0.055f);
@@ -178,6 +197,11 @@ namespace PharaohsTouch
 
             bool pinchStarted = currentGesture == "pinch" && previousGesture != "pinch";
             bool thumbsUpStarted = currentGesture == "thumbs_up" && previousGesture != "thumbs_up";
+            if (pinchStarted && message.active && interaction.IsInspecting)
+            {
+                inspectionPinchPending = true;
+                inspectionPinchAt = Time.unscaledTime;
+            }
             bool canAim = message.active && !interaction.IsInspecting && currentGesture == "point";
             if (canAim)
             {
@@ -263,11 +287,11 @@ namespace PharaohsTouch
                 }
                 lastPalmAt = Time.unscaledTime;
                 openPalmMotion = Mathf.Lerp(openPalmMotion, Mathf.Abs(message.dx), 0.45f);
-                if (interaction.IsInspecting) openPalmTravel += message.dx;
-                if (interaction.IsInspecting && Mathf.Abs(openPalmTravel) >= openPalmSwipeThreshold && Time.unscaledTime >= nextNavigate)
+                if (interaction.IsInspecting && Time.unscaledTime - openPalmStartedAt >= openPalmSwipeSettleTime)
+                    openPalmTravel += message.dx;
+                if (interaction.IsInspecting && openPalmTravel >= openPalmSwipeThreshold && Time.unscaledTime >= nextNavigate)
                 {
-                    int direction = openPalmTravel > 0f ? 1 : -1;
-                    Exhibit adjacent = interaction.FindAdjacentExhibit(direction);
+                    Exhibit adjacent = interaction.FindAdjacentExhibit(1);
                     if (adjacent != null)
                     {
                         ClearTarget();
@@ -275,7 +299,12 @@ namespace PharaohsTouch
                         lastAction = "Switched to adjacent artifact";
                     }
                     openPalmTravel = 0f;
-                    nextNavigate = Time.unscaledTime + openPalmCooldown;
+                    nextNavigate = Time.unscaledTime + openPalmNavigationCooldown;
+                }
+                else if (openPalmTravel <= -openPalmSwipeThreshold)
+                {
+                    // Leftward palm movement is deliberately not a navigation command.
+                    openPalmTravel = 0f;
                 }
                 else if (avatarExploring && avatarMotor != null)
                 {
@@ -305,7 +334,18 @@ namespace PharaohsTouch
             if (currentGesture == "closed_fist" && pointerVisible && interaction.IsInspecting)
             {
                 if (float.IsNegativeInfinity(fistHeldSince)) fistHeldSince = Time.unscaledTime;
-                if (Time.unscaledTime - fistHeldSince >= .5f && Time.unscaledTime >= nextClose)
+                if (Time.unscaledTime - fistHeldSince >= .55f && MuseumVisitorMenu.IsGuidePlaying)
+                {
+                    // A downward thumb is easily occluded by the curled fingers
+                    // and can momentarily resemble a fist. Never allow that
+                    // ambiguity to close the exhibit while narration is active.
+                    MuseumVisitorMenu.StopGuide();
+                    fistRequiresRelease = true;
+                    fistHeldSince = float.PositiveInfinity;
+                    lastAction = "Audio stopped - open your hand before using a fist to close";
+                    Debug.Log("Gesture safety: fist-like pose stopped audio; release required before close");
+                }
+                else if (!fistRequiresRelease && Time.unscaledTime - fistHeldSince >= .8f && Time.unscaledTime >= nextClose)
                 {
                     interaction.DeselectExhibit();
                     ClearTarget();
@@ -315,7 +355,11 @@ namespace PharaohsTouch
                     fistHeldSince = float.NegativeInfinity;
                 }
             }
-            else fistHeldSince = float.NegativeInfinity;
+            else
+            {
+                fistHeldSince = float.NegativeInfinity;
+                fistRequiresRelease = false;
+            }
         }
 
         private void UpdateTarget(Vector2 normalizedPosition)

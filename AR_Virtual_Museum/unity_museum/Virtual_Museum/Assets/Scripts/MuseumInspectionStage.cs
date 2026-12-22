@@ -28,6 +28,7 @@ namespace PharaohsTouch
         private Texture2D rounded;
         private readonly Color gold = new Color(1f, .73f, .35f);
         private bool galleryWasEnabled;
+        private GestureMuseumBridge gestureBridge;
 
         public bool IsActive => exhibit != null && stageRoot != null;
 
@@ -62,6 +63,7 @@ namespace PharaohsTouch
             galleryCamera = visitor;
             galleryWasEnabled = visitor.enabled;
             interaction = controller;
+            gestureBridge = FindFirstObjectByType<GestureMuseumBridge>();
             exhibit = selected;
             stageRoot = new GameObject("Artifact Inspection Stage");
             stageRoot.transform.position = new Vector3(0, -1000, 0);
@@ -312,8 +314,14 @@ namespace PharaohsTouch
         private bool ActionButton(Rect rect, string caption)
         {
             Color previous = GUI.backgroundColor;
-            GUI.backgroundColor = new Color(.14f, .15f, .18f, 1);
+            bool gestureHover = gestureBridge != null && gestureBridge.InspectionPointerActive &&
+                rect.Contains(gestureBridge.InspectionPointerPosition);
+            GUI.backgroundColor = gestureHover
+                ? new Color(.34f, .25f, .12f, 1) : new Color(.14f, .15f, .18f, 1);
             bool clicked = GUI.Button(rect, caption, action);
+            if (gestureBridge != null && gestureBridge.ConsumeInspectionPinch(
+                new Rect(rect.x - 24, rect.y - 18, rect.width + 48, rect.height + 36)))
+                clicked = true;
             GUI.backgroundColor = previous;
             return clicked;
         }
@@ -387,6 +395,15 @@ namespace PharaohsTouch
                 "Point + move: rotate 360°     Two fingers: zoom     Closed fist: close", textStyle);
             if (ActionButton(new Rect(1110, 791, 240, 48), "Close inspection"))
                 CloseInspection();
+            if (gestureBridge != null && gestureBridge.InspectionPointerActive)
+            {
+                Vector2 pointer = gestureBridge.InspectionPointerPosition;
+                Color previousColor = GUI.color;
+                GUI.color = gold;
+                GUI.Box(new Rect(pointer.x - 9, pointer.y - 9, 18, 18), GUIContent.none);
+                GUI.color = previousColor;
+                GUI.Label(new Rect(pointer.x + 14, pointer.y - 15, 90, 28), "Point / Pinch", label);
+            }
             GUI.matrix = previous;
             GUI.depth = depth;
         }

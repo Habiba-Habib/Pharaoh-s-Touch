@@ -39,7 +39,10 @@ namespace PharaohsTouch
                 selected ? new Color(.18f, .13f, .075f, 1)
                 : hover ? new Color(.13f, .12f, .10f, 1) : pagePanel);
             GUI.Label(rect, text, experienceCard);
-            return HomeClick(rect);
+            bool clicked = HomeClick(rect);
+            if (clicked) return true;
+            Rect target = new Rect(rect.x - 14, rect.y - 12, rect.width + 28, rect.height + 24);
+            return ConsumeGesturePinch(target, out _);
         }
 
         private void DrawExperiencePage()
@@ -112,10 +115,18 @@ namespace PharaohsTouch
                 else GUI.Label(preview, "Preview unavailable", experienceCenter);
                 GUI.Label(new Rect(card.x + 8, card.y + 125, width - 16, 43), exhibit.ArtifactName, experienceCard);
                 string caption = page == Page.Collection ? "Inspect model" : playing ? "Stop audio" : "Play guide";
-                if (ExperienceButton(new Rect(card.x + 52, card.y + 173, width - 104, 33), caption, playing))
+                bool gestureActivate = ConsumeGesturePinch(card, out _);
+                bool activate = ExperienceButton(new Rect(card.x + 52, card.y + 173, width - 104, 33), caption, playing);
+                activate |= gestureActivate;
+                if (activate)
                 {
                     if (page == Page.Collection && interaction != null)
                     {
+                        if (gestureActivate)
+                        {
+                            ScheduleCollectionOpen(exhibit);
+                            continue;
+                        }
                         CloseMenu();
                         interaction.SelectFromCollection(exhibit);
                         EndMenuScroll();
@@ -164,7 +175,7 @@ namespace PharaohsTouch
         private readonly string[] gestureDescriptions = {
             "Extend only your index finger. Move it until the gold pointer is over an item.",
             "Aim at an item, then touch your thumb and index fingertips together. Separate them to select again.",
-            "With an artifact open, point and sweep left or right to rotate it 360 degrees. Release the point to reset your hand.",
+            "With an artifact open, point and make a short horizontal sweep to rotate it. Release the point to reset your hand.",
             "Raise your index and middle fingers together. Move them up or down to zoom.",
             "Face an open palm toward the camera. Move it closer to walk forward or farther away to walk backward.",
             "With an artifact open, show your palm and sweep it left or right to switch exhibits.",
@@ -313,7 +324,7 @@ namespace PharaohsTouch
         private readonly string[] practiceInstructions = {
             "Touch your thumb and index fingertips. Hold the pinch briefly.",
             "Extend your index finger and keep the other fingers curled. Hold the pose.",
-            "Point with your index finger and sweep horizontally. Release the point to reset your hand, then repeat in the same direction for 360 degrees.",
+            "Point with your index finger and make a short horizontal sweep. You only need about a quarter turn.",
             "Raise your index and middle fingers together. Move them up or down.",
             "Face your palm toward the camera. Move closer or farther away from your neutral position.",
             "Show an open palm and sweep it left or right.",
@@ -372,21 +383,22 @@ namespace PharaohsTouch
             practicePreviousMotion = motion;
             if (match) practiceTravel += delta;
             if (practiceStep == 2)
-                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.x) * (gestureBridge != null ? gestureBridge.PointRotationScale : 360f) / 360f);
+                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.x) *
+                    (gestureBridge != null ? gestureBridge.PointRotationScale : 360f) / 90f);
             else if (practiceStep == 3)
-                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.y) / .35f);
+                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.y) / .16f);
             else if (practiceStep == 5)
-                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.x) / .25f);
+                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.x) / .18f);
             else
             {
                 if (practiceStep == 4)
                     match = match && Mathf.Abs(gestureBridge.PalmWalkIntent) > .12f;
-                practiceHold = match ? Mathf.Min(1f, practiceHold + Time.unscaledDeltaTime / .8f) : 0f;
+                practiceHold = match ? Mathf.Min(1f, practiceHold + Time.unscaledDeltaTime / .35f) : 0f;
             }
             if (practiceHold >= 1f)
             {
                 practicePassed[practiceStep] = true;
-                practiceAdvanceDelay = .75f;
+                practiceAdvanceDelay = .35f;
             }
         }
 
@@ -513,7 +525,7 @@ namespace PharaohsTouch
         {
             if (practicePassed[practiceStep]) return practiceStep == practiceGestures.Length - 1
                 ? "Correct! Finishing practice..." : "Correct! Next gesture...";
-            if (practiceStep == 2) return "Rotation: " + Mathf.RoundToInt(practiceHold * 360) + " / 360 degrees";
+            if (practiceStep == 2) return "Rotation: " + Mathf.RoundToInt(practiceHold * 90) + " / 90 degrees";
             return "Progress: " + Mathf.RoundToInt(practiceHold * 100) + "%";
         }
 

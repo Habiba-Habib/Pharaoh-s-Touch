@@ -40,8 +40,14 @@ namespace PharaohsTouch
         private AudioSource player;
         private MuseumCardPreviews cardPreviews;
         private Exhibit playingExhibit;
+        public static bool IsGuidePlaying => instance != null && instance.player != null && instance.player.isPlaying;
+        private Exhibit pendingCollectionExhibit;
+        private float pendingCollectionOpenAt = float.PositiveInfinity;
+        private const float CollectionGestureDelay = 3f;
         private Vector2 scroll;
         private string notice = "";
+        private float gestureInputReadyAt;
+        private const float GesturePageTransitionDelay = 2f;
         private int selectedGesture;
         private GUIStyle heading, body, small, button;
         private GUIStyle roundStyle;
@@ -91,6 +97,7 @@ namespace PharaohsTouch
         private void Update()
         {
             if (menuOpen && page == Page.Practice) UpdateGesturePractice();
+            UpdatePendingCollectionOpen();
             if (Keyboard.current?.escapeKey.wasPressedThisFrame ?? false)
             {
                 if (menuOpen && page == Page.Practice) { OpenPage(Page.Gestures); return; }
@@ -108,7 +115,9 @@ namespace PharaohsTouch
 
         private void OpenPage(Page target)
         {
+            CancelPendingCollectionOpen();
             ResetHomeGesture();
+            gestureInputReadyAt = Time.unscaledTime + GesturePageTransitionDelay;
             SetMouseLook(false);
             if (target == Page.Welcome && interaction != null && interaction.IsInspecting)
                 interaction.DeselectExhibit();
@@ -123,9 +132,43 @@ namespace PharaohsTouch
 
         private void CloseMenu()
         {
+            CancelPendingCollectionOpen();
             ResetHomeGesture();
             menuOpen = false;
             notice = "";
+        }
+
+        private void ScheduleCollectionOpen(Exhibit exhibit)
+        {
+            pendingCollectionExhibit = exhibit;
+            pendingCollectionOpenAt = Time.unscaledTime + CollectionGestureDelay;
+            notice = "Selection received.";
+        }
+
+        private void CancelPendingCollectionOpen()
+        {
+            pendingCollectionExhibit = null;
+            pendingCollectionOpenAt = float.PositiveInfinity;
+        }
+
+        private void UpdatePendingCollectionOpen()
+        {
+            if (pendingCollectionExhibit == null) return;
+            if (!menuOpen || page != Page.Collection)
+            {
+                CancelPendingCollectionOpen();
+                return;
+            }
+            float remaining = pendingCollectionOpenAt - Time.unscaledTime;
+            if (remaining > 0f)
+            {
+                notice = "Selection received.";
+                return;
+            }
+            Exhibit selected = pendingCollectionExhibit;
+            CancelPendingCollectionOpen();
+            CloseMenu();
+            interaction?.SelectFromCollection(selected);
         }
 
         private void BeginWalk()
@@ -413,19 +456,19 @@ namespace PharaohsTouch
         {
             GUI.Label(new Rect(45, 75, 850, 55), "Visitor Settings", heading);
             GUI.Label(new Rect(48, 140, 440, 38), $"Walking speed  {WalkSpeed:0.0}×", body);
-            WalkSpeed = GUI.HorizontalSlider(new Rect(48, 185, 420, 26), WalkSpeed, .5f, 2f);
+            WalkSpeed = GestureSlider(new Rect(48, 185, 420, 26), WalkSpeed, .5f, 2f);
             GUI.Label(new Rect(48, 230, 440, 38), $"Look sensitivity  {LookSensitivity:0.0}×", body);
-            LookSensitivity = GUI.HorizontalSlider(new Rect(48, 275, 420, 26), LookSensitivity, .3f, 2.5f);
+            LookSensitivity = GestureSlider(new Rect(48, 275, 420, 26), LookSensitivity, .3f, 2.5f);
             GUI.Label(new Rect(48, 320, 440, 38), $"Audio volume  {AudioListener.volume:P0}", body);
-            AudioListener.volume = GUI.HorizontalSlider(new Rect(48, 365, 420, 26), AudioListener.volume, 0f, 1f);
-            InvertLook = GUI.Toggle(new Rect(530, 145, 450, 42), InvertLook, "Invert vertical look", button);
-            ShowDiagnostics = GUI.Toggle(new Rect(530, 205, 450, 42), ShowDiagnostics, "Show gesture diagnostics", button);
+            AudioListener.volume = GestureSlider(new Rect(48, 365, 420, 26), AudioListener.volume, 0f, 1f);
+            InvertLook = GestureToggle(new Rect(530, 145, 450, 42), InvertLook, "Invert vertical look", button);
+            ShowDiagnostics = GestureToggle(new Rect(530, 205, 450, 42), ShowDiagnostics, "Show gesture diagnostics", button);
             DrawViewChoices(755, 265);
             GUI.Label(new Rect(530, 335, 480, 115),
                 "WASD walks. Mouse or Q and E turns. Esc releases the cursor. Hold the right mouse button to look while the cursor is free.", body);
-            if (GUI.Button(new Rect(48, 515, 225, 45), "Save settings", button)) { SaveSettings(); notice = "Settings saved."; }
+            if (GestureButton(new Rect(48, 515, 225, 45), "Save settings", button)) { SaveSettings(); notice = "Settings saved."; }
             GUI.Label(new Rect(48, 565, 400, 32), notice, small);
-            if (GUI.Button(new Rect(735, 515, 305, 45), "Return to gallery", button)) CloseMenu();
+            if (GestureNavigationButton(new Rect(735, 515, 305, 45), "Return to gallery", button)) CloseMenu();
         }
 
         private void OnGUI()
@@ -475,8 +518,9 @@ namespace PharaohsTouch
             Fill(new Rect(15, 15, 1070, 620), gold);
             Fill(new Rect(17, 17, 1066, 616), ink);
             GUI.Label(new Rect(45, 30, 900, 28), "PHARAOH'S TOUCH  /  VIRTUAL MUSEUM", small);
-            if (GUI.Button(new Rect(925, 30, 125, 34), "Back", button)) OpenPage(Page.Welcome);
+            if (GestureNavigationButton(new Rect(925, 30, 125, 34), "Back", button)) OpenPage(Page.Welcome);
             DrawSettings();
+            if (menuOpen) DrawHomePointer();
         }
     }
 }

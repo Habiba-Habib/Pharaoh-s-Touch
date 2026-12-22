@@ -117,8 +117,7 @@ namespace PharaohsTouch
 
         public static void HandleHomeGesture(GestureNetworkMessage message)
         {
-            if (instance == null || !instance.menuOpen ||
-                (instance.page == Page.Practice && !instance.practiceComplete)) return;
+            if (instance == null || !instance.menuOpen) return;
             instance.ReceiveHomeGesture(message);
         }
 
@@ -140,7 +139,14 @@ namespace PharaohsTouch
             Vector2 position = new Vector2(
                 Mathf.InverseLerp(.20f, .80f, message.x),
                 Mathf.InverseLerp(.20f, .80f, message.y));
+            position.x = Mathf.Clamp01(position.x);
+            position.y = Mathf.Clamp01(position.y);
             float now = Time.unscaledTime;
+            if (gesture == "closed_fist" && pendingCollectionExhibit != null)
+            {
+                CancelPendingCollectionOpen();
+                notice = "Opening cancelled.";
+            }
             // A brief tracking dip must not turn one held pinch into two clicks.
             if (now - homeLastPinchAt > .20f) homePinchHeld = false;
             if (gesture == "point")
@@ -160,6 +166,12 @@ namespace PharaohsTouch
                     homePinchAt = now;
                     homePinchPending = true;
                 }
+            }
+            else if (gesture == "two_fingers" && page != Page.Welcome)
+            {
+                scroll.y = Mathf.Max(0f, scroll.y - message.dy * 1100f);
+                homePointer = position;
+                homePointerAt = now;
             }
             else if (now - homePointerAt > .35f) homePointerAt = float.NegativeInfinity;
             homeGesture = gesture;
@@ -208,7 +220,7 @@ namespace PharaohsTouch
         {
             if (!GUI.enabled) return false;
             bool mouseClick = GUI.Button(r, GUIContent.none, GUIStyle.none);
-            if (menuOpen && Event.current.type == EventType.Repaint &&
+            if (menuOpen && Time.unscaledTime >= gestureInputReadyAt && Event.current.type == EventType.Repaint &&
                 homePinchPending && Time.unscaledTime - homePinchAt < .75f &&
                 HomeHit(r, homePinchPosition))
             {
@@ -216,6 +228,48 @@ namespace PharaohsTouch
                 return true;
             }
             return mouseClick;
+        }
+
+        private bool ConsumeGesturePinch(Rect r, out Vector2 position)
+        {
+            position = Vector2.zero;
+            if (!menuOpen || Time.unscaledTime < gestureInputReadyAt ||
+                Event.current.type != EventType.Repaint || !homePinchPending ||
+                Time.unscaledTime - homePinchAt >= .75f || !HomeHit(r, homePinchPosition)) return false;
+            position = HomeGuiPosition(homePinchPosition);
+            homePinchPending = false;
+            return true;
+        }
+
+        private bool GestureButton(Rect r, string text, GUIStyle style)
+        {
+            bool clicked = GUI.Button(r, text, style);
+            if (ConsumeGesturePinch(r, out _)) clicked = true;
+            return clicked;
+        }
+
+        private bool GestureNavigationButton(Rect r, string text, GUIStyle style)
+        {
+            bool clicked = GestureButton(r, text, style);
+            if (clicked) return true;
+            Rect target = new Rect(r.x - 30, r.y - 22, r.width + 60, r.height + 44);
+            return ConsumeGesturePinch(target, out _);
+        }
+
+        private bool GestureToggle(Rect r, bool value, string text, GUIStyle style)
+        {
+            bool next = GUI.Toggle(r, value, text, style);
+            if (ConsumeGesturePinch(r, out _)) next = !value;
+            return next;
+        }
+
+        private float GestureSlider(Rect r, float value, float minimum, float maximum)
+        {
+            float next = GUI.HorizontalSlider(r, value, minimum, maximum);
+            Rect target = new Rect(r.x - 10, r.y - 12, r.width + 20, r.height + 24);
+            if (ConsumeGesturePinch(target, out Vector2 point))
+                next = Mathf.Lerp(minimum, maximum, Mathf.InverseLerp(r.x, r.xMax, point.x));
+            return next;
         }
 
         private void DrawHomePointer()
@@ -307,7 +361,11 @@ namespace PharaohsTouch
                     IconTexture(symbols[i]), ScaleMode.ScaleToFit, true);
                 GUI.Label(new Rect(card.x + 5, card.y + 29, card.width - 10, 30), titles[i], homeCardTitle);
                 GUI.Label(new Rect(card.x + 5, card.y + 57, card.width - 10, 23), captions[i], homeCardText);
-                if (HomeClick(card)) OpenPage(destinations[i]);
+                if (HomeClick(card))
+                {
+                    OpenPage(destinations[i]);
+                    return;
+                }
             }
 
             float guideWidth = Mathf.Min(620, w - inset * 2);
