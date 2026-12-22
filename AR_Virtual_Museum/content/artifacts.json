@@ -1,0 +1,60 @@
+{
+  "schema_version": 1,
+  "content_status": "DRAFT: historical text requires academic/source verification; all model and audio paths are placeholders.",
+  "artifacts": [
+    {
+      "id": "tutankhamun_mask",
+      "name": "Tutankhamun's Funerary Mask",
+      "period": "New Kingdom, 18th Dynasty (c. 14th century BCE) [UNVERIFIED DRAFT]",
+      "description": "A gold funerary mask associated with Pharaoh Tutankhamun, intended to cover and protect the head of the mummified king. [UNVERIFIED DRAFT]",
+      "interesting_facts": [
+        "The mask is commonly described as being made primarily of gold and decorated with colored inlays. [UNVERIFIED]",
+        "Its striped nemes headdress and royal insignia communicate kingship. [UNVERIFIED]"
+      ],
+      "model_path": "Assets/PharaohsTouch/Models/PLACEHOLDER_tutankhamun_mask.glb",
+      "audio_paths": {
+        "en": "content/audio/en/PLACEHOLDER_tutankhamun_mask.mp3",
+        "ar": "content/audio/ar/PLACEHOLDER_tutankhamun_mask.mp3"
+      },
+      "narration_script_en": "This draft exhibit introduces Tutankhamun's funerary mask, one of the best-known objects associated with ancient Egypt. Its materials, decoration, and royal symbols will be verified against approved academic sources before publication.",
+      "verification_status": "UNVERIFIED_DRAFT",
+      "asset_status": "PLACEHOLDER"
+    },
+    {
+      "id": "great_pyramid_giza",
+      "name": "Great Pyramid of Giza",
+      "period": "Old Kingdom, 4th Dynasty (c. 26th century BCE) [UNVERIFIED DRAFT]",
+      "description": "A monumental pyramid at Giza traditionally attributed to Pharaoh Khufu and built as part of a royal funerary complex. [UNVERIFIED DRAFT]",
+      "interesting_facts": [
+        "It is the largest of the three principal pyramids on the Giza plateau. [UNVERIFIED]",
+        "It was originally faced with fine limestone casing stones. [UNVERIFIED]"
+      ],
+      "model_path": "Assets/PharaohsTouch/Models/PLACEHOLDER_great_pyramid.glb",
+      "audio_paths": {
+        "en": "content/audio/en/PLACEHOLDER_great_pyramid.mp3",
+        "ar": "content/audio/ar/PLACEHOLDER_great_pyramid.mp3"
+      },
+      "narration_script_en": "This draft exhibit presents the Great Pyramid of Giza, a defining monument of Egypt's Old Kingdom. Future content will explain its setting, construction, and purpose using properly cited and verified sources.",
+      "verification_status": "UNVERIFIED_DRAFT",
+      "asset_status": "PLACEHOLDER"
+    },
+    {
+      "id": "canopic_jar",
+      "name": "Canopic Jar",
+      "period": "Ancient Egyptian funerary tradition; design varied by period [UNVERIFIED DRAFT]",
+      "description": "Canopic jars were used in ancient Egyptian mummification practices to hold selected internal organs. Forms and religious associations changed over time. [UNVERIFIED DRAFT]",
+      "interesting_facts": [
+        "Sets are often associated with the Four Sons of Horus. [UNVERIFIED]",
+        "The jar lids could represent human or animal-headed protective deities, depending on period. [UNVERIFIED]"
+      ],
+      "model_path": "Assets/PharaohsTouch/Models/PLACEHOLDER_canopic_jar.glb",
+      "audio_paths": {
+        "en": "content/audio/en/PLACEHOLDER_canopic_jar.mp3",
+        "ar": "content/audio/ar/PLACEHOLDER_canopic_jar.mp3"
+      },
+      "narration_script_en": "This draft exhibit explores the role of canopic jars in ancient Egyptian funerary practice. The final narration will distinguish changes across periods and identify the represented protective deity for the selected model.",
+      "verification_status": "UNVERIFIED_DRAFT",
+      "asset_status": "PLACEHOLDER"
+    }
+  ]
+}

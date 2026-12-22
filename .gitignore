@@ -1,0 +1,16 @@
+# Local scene backups
+AR_Virtual_Museum/unity_museum/*_Backups/
+*.bak
+
+# Unity and Python generated files
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/.venv/
+**/__pycache__/
+*.py[cod]
+*.log
+.DS_Store
+Thumbs.db
