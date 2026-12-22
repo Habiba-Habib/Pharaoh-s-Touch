@@ -1,4 +1,5 @@
 using UnityEngine;
+using System.Collections.Generic;
 
 namespace PharaohsTouch
 {
@@ -44,16 +45,31 @@ namespace PharaohsTouch
         private void DrawExperiencePage()
         {
             ExperienceStyles();
+            experienceText.fontSize = 17;
+            experienceKicker.fontSize = 13;
+            experienceCenter.fontSize = 17;
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.018f, .025f, .04f, .98f));
+            if (page == Page.Practice)
+            {
+                DrawPracticePopup();
+                return;
+            }
+            if (page == Page.Gestures && Screen.width < Screen.height * 1.15f)
+            {
+                DrawCompactGesturePage();
+                return;
+            }
             float scale = Mathf.Max(.01f, Mathf.Min(Screen.width / 1100f, Screen.height / 650f));
             float left = (Screen.width - 1100 * scale) / 2;
             float top = (Screen.height - 650 * scale) / 2;
             GUI.matrix = Matrix4x4.TRS(new Vector3(left, top, 0), Quaternion.identity, new Vector3(scale, scale, 1));
             string title = page == Page.Collection ? "Artifact Collection" : page == Page.Audio
-                ? "Audio Guide" : page == Page.Gestures ? "Gesture Guide" : "About the Museum";
+                ? "Audio Guide" : page == Page.Gestures ? "Gesture Guide"
+                : page == Page.Practice ? "Gesture Practice" : "About the Museum";
             string subtitle = page == Page.Collection ? "Browse the exhibition and open a model for closer inspection."
                 : page == Page.Audio ? "Choose an artifact to hear its recorded story."
                 : page == Page.Gestures ? "Choose a gesture to see how to use it in the gallery."
+                : page == Page.Practice ? "Follow the live feedback. Use the mouse to navigate while practicing."
                 : "A virtual exhibition of ancient Egypt.";
             GUI.Label(new Rect(40, 17, 720, 24), "PHARAOH'S TOUCH   /   VIRTUAL MUSEUM", experienceKicker);
             GUI.Label(new Rect(40, 43, 800, 48), title, experienceTitle);
@@ -63,9 +79,13 @@ namespace PharaohsTouch
 
             if (page == Page.Collection || page == Page.Audio) DrawArtifactCards();
             else if (page == Page.Gestures) DrawGesturePage();
+            else if (page == Page.Practice) DrawGesturePractice();
             else DrawAboutPage();
 
+            if (page == Page.Gestures || page == Page.Practice)
+                GUI.Label(new Rect(40, 605, 520, 30), "Hand photos: HaGRID | Credits in GesturePhotos", experienceKicker);
             if (ExperienceButton(new Rect(866, 605, 194, 36), "Return to gallery")) CloseMenu();
+            if (menuOpen) DrawHomePointer();
         }
 
         private void DrawArtifactCards()
@@ -138,28 +158,355 @@ namespace PharaohsTouch
             Fill(new Rect(415, 548, 610 * progress, 4), gold);
         }
 
+        private readonly string[] gestureNames = {
+            "Point", "Pinch", "Rotate", "Zoom", "Walk", "Navigate", "Play audio", "Stop audio", "Close"
+        };
+        private readonly string[] gestureDescriptions = {
+            "Extend only your index finger. Move it until the gold pointer is over an item.",
+            "Aim at an item, then touch your thumb and index fingertips together. Separate them to select again.",
+            "With an artifact open, point and sweep left or right to rotate it 360 degrees. Release the point to reset your hand.",
+            "Raise your index and middle fingers together. Move them up or down to zoom.",
+            "Face an open palm toward the camera. Move it closer to walk forward or farther away to walk backward.",
+            "With an artifact open, show your palm and sweep it left or right to switch exhibits.",
+            "Curl your fingers and raise only your thumb to play the selected artifact's audio guide.",
+            "Curl your fingers and point your thumb down to stop narration. Open your hand afterward.",
+            "Curl all fingers into your palm. Hold the fist briefly to close the details."
+        };
+        private readonly string[] gesturePhotos = {
+            "point", "pinch", "point", "two", "palm", "palm", "up", "down", "fist"
+        };
+        private readonly string[] gestureMotion = {
+            "Aim at the screen", "Touch, then release", "Move left / right", "Move up / down",
+            "Closer / farther", "Sweep left / right", "Thumb up", "Thumb down", "Hold briefly"
+        };
+        private readonly Dictionary<string, Texture2D> gesturePhotoCache = new Dictionary<string, Texture2D>();
+        private void DrawGesturePhoto(Rect area, int gesture)
+        {
+            Pill(area, new Color(.075f, .115f, .16f, 1));
+            GUI.Label(new Rect(area.x + 14, area.y + 9, area.width - 28, 25), "HAND POSITION", experienceKicker);
+            string key = gesturePhotos[gesture];
+            if (!gesturePhotoCache.TryGetValue(key, out Texture2D photo))
+            {
+                photo = Resources.Load<Texture2D>("GesturePhotos/" + key);
+                gesturePhotoCache[key] = photo;
+            }
+            if (photo != null)
+                GUI.DrawTexture(new Rect(area.x + 12, area.y + 35, area.width - 24, area.height - 80),
+                    photo, ScaleMode.ScaleToFit, true);
+            Rect caption = new Rect(area.x + 10, area.yMax - 42, area.width - 20, 36);
+            if (gesture == 2 || gesture == 5)
+            {
+                DrawGestureArrow(new Vector2(caption.x + 36, caption.center.y), new Vector2(caption.x + 12, caption.center.y));
+                DrawGestureArrow(new Vector2(caption.xMax - 36, caption.center.y), new Vector2(caption.xMax - 12, caption.center.y));
+                caption.x += 40;
+                caption.width -= 80;
+            }
+            if (gesture == 4)
+            {
+                float x = area.xMax - 25;
+                float y = area.center.y;
+                DrawGestureArrow(new Vector2(x, y - 20), new Vector2(x, y + 4));
+                DrawGestureArrow(new Vector2(x, y + 36), new Vector2(x, y + 12));
+            }
+            if (gesture == 3)
+            {
+                float x = area.xMax - 23;
+                float y = area.center.y;
+                DrawGestureArrow(new Vector2(x, y + 12), new Vector2(x, y - 12));
+                DrawGestureArrow(new Vector2(x, y + 20), new Vector2(x, y + 40));
+            }
+            GUI.Label(caption, gestureMotion[gesture], experienceCenter);
+        }
+        private void DrawGestureLine(Vector2 start, Vector2 end)
+        {
+            Matrix4x4 saved = GUI.matrix;
+            Vector2 delta = end - start;
+            GUIUtility.RotateAroundPivot(Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg, start);
+            Fill(new Rect(start.x, start.y - 1, delta.magnitude, 2), gold);
+            GUI.matrix = saved;
+        }
+        private void DrawGestureArrow(Vector2 start, Vector2 end)
+        {
+            Vector2 direction = (end - start).normalized;
+            Vector2 normal = new Vector2(-direction.y, direction.x);
+            DrawGestureLine(start, end);
+            DrawGestureLine(end, end - direction * 7 + normal * 5);
+            DrawGestureLine(end, end - direction * 7 - normal * 5);
+        }
         private void DrawGesturePage()
         {
-            string[] names = { "Point", "Pinch", "Rotate", "Zoom", "Walk", "Navigate", "Play audio", "Stop audio", "Close" };
-            string[] descriptions = { "Aim your index finger at an artifact to target it.",
-                "Bring your thumb and index finger together to open the targeted artifact.",
-                "With an artifact open, move your index finger left or right to rotate it.",
-                "Move two raised fingers up or down to zoom in or out.",
-                "Hold an open palm at a comfortable middle distance for a moment. Move it closer to walk forward, farther away to walk backward, and back to the middle to stop.",
-                "Swipe an open palm left or right to move between exhibits.",
-                "Raise your thumb to play the selected artifact's audio guide.",
-                "Point your thumb downward with the other fingers curled to stop narration.",
-                "Close your hand into a fist to return to the gallery." };
-            int[] handPoses = { 0, 1, 2, 3, 4, 4, 5, 7, 6 };
-            for (int i = 0; i < names.Length; i++)
-                if (ExperienceButton(new Rect(40, 147 + i * 47, 255, 42),
-                    (i + 1).ToString("00") + "   " + names[i], selectedGesture == i)) selectedGesture = i;
-            ExperiencePanel(new Rect(315, 147, 745, 425));
-            DrawHand(new Rect(336, 171, 260, 363), handPoses[selectedGesture]);
-            GUI.Label(new Rect(620, 205, 400, 26), "GESTURE " + (selectedGesture + 1).ToString("00"), experienceKicker);
-            GUI.Label(new Rect(620, 238, 405, 48), names[selectedGesture], experienceTitle);
-            GUI.Label(new Rect(620, 299, 400, 145), descriptions[selectedGesture], experienceText);
-            GUI.Label(new Rect(620, 480, 400, 45), "Select a gesture on the left to explore it.", experienceText);
+            for (int i = 0; i < gestureNames.Length; i++)
+                if (ExperienceButton(new Rect(40, 147 + i * 47, 205, 42),
+                    (i + 1).ToString("00") + "   " + gestureNames[i], selectedGesture == i)) selectedGesture = i;
+            ExperiencePanel(new Rect(260, 147, 800, 425));
+            DrawGesturePhoto(new Rect(274, 160, 338, 398), selectedGesture);
+            GUI.Label(new Rect(635, 181, 405, 26), "GESTURE " + (selectedGesture + 1).ToString("00"), experienceKicker);
+            GUI.Label(new Rect(635, 215, 405, 50), gestureNames[selectedGesture], experienceTitle);
+            GUI.Label(new Rect(635, 279, 400, 145), gestureDescriptions[selectedGesture], experienceText);
+            GUI.Label(new Rect(635, 438, 400, 35), gestureMotion[selectedGesture], experienceKicker);
+            if (ExperienceButton(new Rect(635, 512, 400, 36), "Open gesture practice"))
+            { ResetGesturePractice(); OpenPage(Page.Practice); }
+        }
+        private void DrawCompactGesturePage()
+        {
+            experienceText.fontSize = 23;
+            experienceKicker.fontSize = 17;
+            experienceCenter.fontSize = 21;
+            const float width = 560;
+            float scale = Mathf.Max(.01f, Screen.width / width);
+            float height = Screen.height / scale;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1));
+            bool practice = page == Page.Practice;
+            int gesture = practice ? PracticeArtPose(practiceStep) : selectedGesture;
+            GUI.Label(new Rect(22, 12, 360, 26), "PHARAOH'S TOUCH / GESTURE GUIDE", experienceKicker);
+            if (ExperienceButton(new Rect(440, 12, 98, 34), "Home")) { OpenPage(Page.Welcome); return; }
+            scroll = GUI.BeginScrollView(new Rect(0, 52, width, Mathf.Max(1, height - 52)), scroll,
+                new Rect(0, 0, 540, 800));
+            GUI.Label(new Rect(22, 8, 510, 44), practice ? "Gesture Practice" : "Gesture Guide", experienceTitle);
+            if (!practice)
+            {
+                if (ExperienceButton(new Rect(22, 58, 100, 36), "Previous"))
+                    selectedGesture = (selectedGesture + gestureNames.Length - 1) % gestureNames.Length;
+                if (ExperienceButton(new Rect(416, 58, 100, 36), "Next"))
+                    selectedGesture = (selectedGesture + 1) % gestureNames.Length;
+                gesture = selectedGesture;
+                GUI.Label(new Rect(130, 58, 280, 36), (gesture + 1) + " / " + gestureNames.Length, experienceCenter);
+            }
+            if (practice && !practiceComplete)
+                GUI.Label(new Rect(22, 58, 494, 36), "PRACTICE " + (practiceStep + 1) + " / " + practiceGestures.Length, experienceKicker);
+            if (practice && practiceComplete)
+            {
+                GUI.Label(new Rect(22, 70, 494, 60), "Practice complete", experienceTitle);
+                GUI.Label(new Rect(22, 140, 494, 70), "All nine gestures recognized.", experienceText);
+                if (ExperienceButton(new Rect(22, 225, 494, 42), "Practice again")) ResetGesturePractice();
+                if (ExperienceButton(new Rect(22, 280, 494, 42), "Gesture guide")) OpenPage(Page.Gestures);
+                GUI.EndScrollView();
+                return;
+            }
+            DrawGesturePhoto(new Rect(22, 104, 494, 350), gesture);
+            GUI.Label(new Rect(22, 466, 494, 44), gestureNames[gesture], experienceTitle);
+            GUI.Label(new Rect(22, 514, 494, 85), practice ? practiceInstructions[practiceStep] : gestureDescriptions[gesture], experienceText);
+            if (practice)
+            {
+                GUI.Label(new Rect(22, 600, 494, 30), PracticeStatus(), experienceKicker);
+                DrawPracticeProgress(new Rect(22, 636, 494, 5));
+                GUI.Label(new Rect(22, 644, 494, 30), PracticeFeedback(), experienceKicker);
+                if (ExperienceButton(new Rect(22, 682, 234, 36), "Previous") && practiceStep > 0)
+                    SetPracticeStep(practiceStep - 1);
+                if (ExperienceButton(new Rect(282, 682, 234, 36), practiceStep == practiceGestures.Length - 1 ? "Finish" : "Next gesture"))
+                    AdvancePractice();
+                if (ExperienceButton(new Rect(22, 726, 494, 34), "Back to gesture guide")) OpenPage(Page.Gestures);
+            }
+            else
+            {
+                if (ExperienceButton(new Rect(22, 606, 494, 36), "Open gesture practice"))
+                { ResetGesturePractice(); OpenPage(Page.Practice); }
+                if (ExperienceButton(new Rect(22, 648, 494, 34), "Return to gallery")) CloseMenu();
+            }
+            GUI.EndScrollView();
+            if (menuOpen) DrawHomePointer();
+        }
+        private readonly int[] practiceGestures = { 1, 0, 2, 3, 4, 5, 6, 7, 8 };
+        private readonly string[] practiceKeys = {
+            "pinch", "point", "point", "two_fingers", "open_palm", "open_palm", "thumbs_up", "thumbs_down", "closed_fist"
+        };
+        private readonly string[] practiceInstructions = {
+            "Touch your thumb and index fingertips. Hold the pinch briefly.",
+            "Extend your index finger and keep the other fingers curled. Hold the pose.",
+            "Point with your index finger and sweep horizontally. Release the point to reset your hand, then repeat in the same direction for 360 degrees.",
+            "Raise your index and middle fingers together. Move them up or down.",
+            "Face your palm toward the camera. Move closer or farther away from your neutral position.",
+            "Show an open palm and sweep it left or right.",
+            "Curl your fingers and extend your thumb toward the ceiling. Hold the pose.",
+            "Curl your fingers and extend your thumb toward the floor. Hold the pose.",
+            "Curl all your fingers into your palm. Hold the closed fist to close object details."
+        };
+        private readonly bool[] practicePassed = new bool[9];
+        private int practiceStep;
+        private float practiceHold, practiceAdvanceDelay;
+        private Vector2 practiceTravel, practicePreviousMotion;
+        private bool practiceComplete;
+
+        private int PracticeArtPose(int step) => practiceGestures[step];
+
+        private Vector2 PracticeMotion()
+        {
+            if (gestureBridge == null) return Vector2.zero;
+            if (practiceStep == 1 || practiceStep == 2) return gestureBridge.PointMotionTotal;
+            if (practiceStep == 3) return gestureBridge.TwoFingerMotionTotal;
+            if (practiceStep == 5) return gestureBridge.PalmMotionTotal;
+            return Vector2.zero;
+        }
+
+        private void SetPracticeStep(int step)
+        {
+            practiceStep = Mathf.Clamp(step, 0, practiceGestures.Length - 1);
+            practiceHold = 0;
+            practiceAdvanceDelay = 0;
+            practicePassed[practiceStep] = false;
+            practiceTravel = Vector2.zero;
+            practicePreviousMotion = PracticeMotion();
+            practiceComplete = false;
+        }
+
+        private void ResetGesturePractice()
+        {
+            System.Array.Clear(practicePassed, 0, practicePassed.Length);
+            SetPracticeStep(0);
+        }
+
+        private void UpdateGesturePractice()
+        {
+            if (practiceComplete) return;
+            if (practicePassed[practiceStep])
+            {
+                practiceHold = 1;
+                practiceAdvanceDelay -= Time.unscaledDeltaTime;
+                if (practiceAdvanceDelay <= 0) AdvancePractice();
+                return;
+            }
+            bool match = gestureBridge != null && gestureBridge.HasTrackedHand &&
+                gestureBridge.DetectedGesture == practiceKeys[practiceStep];
+            Vector2 motion = PracticeMotion();
+            Vector2 delta = motion - practicePreviousMotion;
+            practicePreviousMotion = motion;
+            if (match) practiceTravel += delta;
+            if (practiceStep == 2)
+                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.x) * (gestureBridge != null ? gestureBridge.PointRotationScale : 360f) / 360f);
+            else if (practiceStep == 3)
+                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.y) / .35f);
+            else if (practiceStep == 5)
+                practiceHold = Mathf.Clamp01(Mathf.Abs(practiceTravel.x) / .25f);
+            else
+            {
+                if (practiceStep == 4)
+                    match = match && Mathf.Abs(gestureBridge.PalmWalkIntent) > .12f;
+                practiceHold = match ? Mathf.Min(1f, practiceHold + Time.unscaledDeltaTime / .8f) : 0f;
+            }
+            if (practiceHold >= 1f)
+            {
+                practicePassed[practiceStep] = true;
+                practiceAdvanceDelay = .75f;
+            }
+        }
+
+        private void AdvancePractice()
+        {
+            if (!practicePassed[practiceStep]) return;
+            if (practiceStep == practiceGestures.Length - 1) { practiceComplete = true; return; }
+            SetPracticeStep(practiceStep + 1);
+        }
+
+        private string PracticeStatus()
+        {
+            if (gestureServer == null || !gestureServer.Connected) return "Webcam disconnected";
+            if (gestureBridge == null || !gestureBridge.HasTrackedHand) return "No hand detected";
+            return "Detected: " + gestureBridge.DetectedGesture.Replace('_', ' ');
+        }
+
+        private void DrawPracticePopup()
+        {
+            Matrix4x4 original = GUI.matrix;
+            bool portrait = Screen.width < Screen.height * 1.15f;
+            float backgroundScale = Mathf.Max(.01f, Mathf.Min(Screen.width / 1100f, Screen.height / 650f));
+            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 1100 * backgroundScale) / 2,
+                (Screen.height - 650 * backgroundScale) / 2, 0), Quaternion.identity,
+                new Vector3(backgroundScale, backgroundScale, 1));
+            bool enabled = GUI.enabled;
+            GUI.enabled = false;
+            GUI.Label(new Rect(40, 17, 720, 24), "PHARAOH'S TOUCH / VIRTUAL MUSEUM", experienceKicker);
+            GUI.Label(new Rect(40, 43, 800, 48), "Gesture Guide", experienceTitle);
+            GUI.Label(new Rect(40, 94, 850, 30), "Choose a gesture to see how to use it in the gallery.", experienceText);
+            DrawGesturePage();
+            GUI.enabled = enabled;
+            GUI.matrix = Matrix4x4.identity;
+            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.01f, .015f, .025f, .78f));
+
+            if (portrait)
+            {
+                experienceText.fontSize = 23;
+                experienceKicker.fontSize = 17;
+                experienceCenter.fontSize = 21;
+                float scale = Mathf.Max(.01f, Mathf.Min((Screen.width - 16) / 560f, (Screen.height - 16) / 720f));
+                GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 560 * scale) / 2,
+                    (Screen.height - 720 * scale) / 2, 0), Quaternion.identity, new Vector3(scale, scale, 1));
+                ExperiencePanel(new Rect(0, 0, 560, 720));
+                GUI.Label(new Rect(20, 12, 440, 42), "Gesture Practice", experienceTitle);
+                if (ExperienceButton(new Rect(482, 14, 58, 38), "X")) { OpenPage(Page.Gestures); GUI.matrix = original; return; }
+                if (practiceComplete)
+                {
+                    GUI.Label(new Rect(28, 100, 500, 70), "Practice complete", experienceTitle);
+                    GUI.Label(new Rect(28, 175, 500, 70), "All nine gestures recognized.", experienceText);
+                    if (ExperienceButton(new Rect(28, 280, 500, 44), "Practice again")) ResetGesturePractice();
+                    if (ExperienceButton(new Rect(28, 340, 500, 44), "Back to guide")) OpenPage(Page.Gestures);
+                }
+                else
+                {
+                    GUI.Label(new Rect(24, 58, 510, 30), "GESTURE " + (practiceStep + 1) + " / " + practiceGestures.Length, experienceKicker);
+                    int gesture = PracticeArtPose(practiceStep);
+                    DrawGesturePhoto(new Rect(24, 94, 512, 285), gesture);
+                    GUI.Label(new Rect(24, 386, 510, 44), gestureNames[gesture], experienceTitle);
+                    GUI.Label(new Rect(24, 435, 510, 90), practiceInstructions[practiceStep], experienceText);
+                    GUI.Label(new Rect(24, 530, 510, 28), PracticeStatus(), experienceKicker);
+                    DrawPracticeProgress(new Rect(24, 564, 510, 7));
+                    GUI.Label(new Rect(24, 580, 510, 36), PracticeFeedback(), experienceText);
+                    if (ExperienceButton(new Rect(24, 632, 244, 40), "Previous") && practiceStep > 0)
+                        SetPracticeStep(practiceStep - 1);
+                    if (ExperienceButton(new Rect(286, 632, 250, 40), "Close")) OpenPage(Page.Gestures);
+                }
+            }
+            else
+            {
+                GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 1100 * backgroundScale) / 2,
+                    (Screen.height - 650 * backgroundScale) / 2, 0), Quaternion.identity,
+                    new Vector3(backgroundScale, backgroundScale, 1));
+                ExperiencePanel(new Rect(24, 22, 1052, 606));
+                GUI.Label(new Rect(48, 35, 850, 48), "Gesture Practice", experienceTitle);
+                GUI.Label(new Rect(48, 88, 850, 30), "Complete each pose to advance automatically.", experienceText);
+                if (ExperienceButton(new Rect(1000, 38, 52, 40), "X")) OpenPage(Page.Gestures);
+                else DrawGesturePractice();
+                if (ExperienceButton(new Rect(854, 590, 194, 32), "Close practice")) OpenPage(Page.Gestures);
+            }
+            GUI.matrix = original;
+        }
+
+        private void DrawGesturePractice()
+        {
+            ExperiencePanel(new Rect(40, 148, 1020, 426));
+            if (practiceComplete)
+            {
+                GUI.Label(new Rect(100, 205, 850, 60), "Practice complete", experienceTitle);
+                GUI.Label(new Rect(100, 280, 850, 60), "All nine gestures recognized. You can return to the gallery.", experienceText);
+                if (ExperienceButton(new Rect(100, 390, 260, 42), "Practice again")) ResetGesturePractice();
+                if (ExperienceButton(new Rect(380, 390, 260, 42), "Gesture guide")) OpenPage(Page.Gestures);
+                return;
+            }
+            DrawGesturePhoto(new Rect(58, 162, 495, 390), PracticeArtPose(practiceStep));
+            Fill(new Rect(575, 170, 1, 375), pageLine);
+            GUI.Label(new Rect(600, 170, 420, 28), "PRACTICE " + (practiceStep + 1) + " / " + practiceGestures.Length, experienceKicker);
+            GUI.Label(new Rect(600, 200, 420, 45), gestureNames[PracticeArtPose(practiceStep)], experienceTitle);
+            GUI.Label(new Rect(600, 253, 420, 80), practiceInstructions[practiceStep], experienceText);
+            GUI.Label(new Rect(600, 337, 420, 28), PracticeStatus(), experienceKicker);
+            DrawPracticeProgress(new Rect(600, 379, 420, 8));
+            GUI.Label(new Rect(600, 395, 420, 40), PracticeFeedback(), experienceText);
+            if (ExperienceButton(new Rect(600, 448, 195, 38), "Previous") && practiceStep > 0)
+                SetPracticeStep(practiceStep - 1);
+            GUI.Label(new Rect(810, 448, 210, 38), "Auto-advance on success", experienceCenter);
+            if (ExperienceButton(new Rect(600, 503, 420, 36), "Back to gesture guide")) OpenPage(Page.Gestures);
+        }
+
+        private void DrawPracticeProgress(Rect rect)
+        {
+            Fill(rect, pageLine);
+            Fill(new Rect(rect.x, rect.y, rect.width * practiceHold, rect.height), gold);
+        }
+
+        private string PracticeFeedback()
+        {
+            if (practicePassed[practiceStep]) return practiceStep == practiceGestures.Length - 1
+                ? "Correct! Finishing practice..." : "Correct! Next gesture...";
+            if (practiceStep == 2) return "Rotation: " + Mathf.RoundToInt(practiceHold * 360) + " / 360 degrees";
+            return "Progress: " + Mathf.RoundToInt(practiceHold * 100) + "%";
         }
 
         private void DrawAboutPage()
@@ -173,7 +520,7 @@ namespace PharaohsTouch
             GUI.Label(new Rect(62, 381, 510, 27), "A NOTE ON THE MODELS", experienceKicker);
             GUI.Label(new Rect(62, 412, 525, 125),
                 "Digital models may be artist reconstructions. Open each artifact's information for its historical context and any known uncertainties.", experienceText);
-              if (ExperienceButton(new Rect(62, 542, 500, 27), "Avatar: Georg by itSeez3D · CC BY-NC"))
+              if (ExperienceButton(new Rect(62, 542, 500, 27), "Avatar: Georg by itSeez3D Ã‚Â· CC BY-NC"))
                   Application.OpenURL("https://sketchfab.com/3d-models/georg-146be51ba092439fbec005d2429ca87d");
             ExperiencePanel(new Rect(638, 148, 422, 426));
             Exhibit featured = null;

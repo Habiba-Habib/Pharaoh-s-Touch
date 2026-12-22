@@ -112,7 +112,7 @@ namespace PharaohsTouch
 
         public static void HandleHomeGesture(GestureNetworkMessage message)
         {
-            if (instance == null || !instance.menuOpen || instance.page != Page.Welcome) return;
+            if (instance == null || !instance.menuOpen || instance.page == Page.Practice) return;
             instance.ReceiveHomeGesture(message);
         }
 
@@ -140,16 +140,16 @@ namespace PharaohsTouch
             }
             else if (gesture == "pinch")
             {
-                homePointer = now - homePointAt < 1.2f ? homePoint : position;
+                homePointer = now - homePointAt < .8f ? homePoint : position;
                 homePointerAt = now;
-                if (homeGesture != "pinch" && now - homePointAt < 1.2f)
+                if (homeGesture != "pinch")
                 {
                     homePinchPosition = homePointer;
                     homePinchAt = now;
                     homePinchPending = true;
                 }
             }
-            else homePointerAt = float.NegativeInfinity;
+            else if (now - homePointerAt > .35f) homePointerAt = float.NegativeInfinity;
             homeGesture = gesture;
         }
 
@@ -162,15 +162,15 @@ namespace PharaohsTouch
 
         private bool HomeHover(Rect r)
         {
-            if (menuOpen && page == Page.Welcome && Time.unscaledTime - homePointerAt < .35f &&
-                r.Contains(HomeGuiPosition(homePointer))) return true;
+            if (menuOpen && Time.unscaledTime - homePointerAt < .35f)
+                return r.Contains(HomeGuiPosition(homePointer));
             return r.Contains(Event.current.mousePosition);
         }
 
         private bool HomeClick(Rect r)
         {
             bool mouseClick = GUI.Button(r, GUIContent.none, GUIStyle.none);
-            if (menuOpen && page == Page.Welcome && Event.current.type == EventType.Repaint &&
+            if (menuOpen && Event.current.type == EventType.Repaint &&
                 homePinchPending && Time.unscaledTime - homePinchAt < .5f &&
                 r.Contains(HomeGuiPosition(homePinchPosition)))
             {
@@ -188,8 +188,9 @@ namespace PharaohsTouch
                 Pill(new Rect(p.x - 10, p.y - 10, 20, 20), gold);
                 Pill(new Rect(p.x - 7, p.y - 7, 14, 14), ink);
                 Fill(new Rect(p.x - 3, p.y - 1, 6, 2), gold);
+                GUI.Label(new Rect(p.x + 13, p.y - 15, 125, 28),
+                    homeGesture == "pinch" ? "Pinch" : "Point", homeGuide);
             }
-            if (Event.current.type == EventType.Repaint) homePinchPending = false;
         }
 
         private void SetViewMode(bool thirdPerson)

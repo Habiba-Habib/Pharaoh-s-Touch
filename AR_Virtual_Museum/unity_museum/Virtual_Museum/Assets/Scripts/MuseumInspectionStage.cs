@@ -384,7 +384,7 @@ namespace PharaohsTouch
             Surface(new Rect(57, 777, 1326, 76), navy);
             GUI.Label(new Rect(80, 788, 850, 25), "GESTURE HINTS", label);
             GUI.Label(new Rect(80, 814, 850, 30),
-                "Point + move  ·  Rotate     Two fingers  ·  Zoom     Open palm  ·  Navigate", textStyle);
+                "Point + move: rotate 360°     Two fingers: zoom     Closed fist: close", textStyle);
             if (ActionButton(new Rect(1110, 791, 240, 48), "Close inspection"))
                 CloseInspection();
             GUI.matrix = previous;

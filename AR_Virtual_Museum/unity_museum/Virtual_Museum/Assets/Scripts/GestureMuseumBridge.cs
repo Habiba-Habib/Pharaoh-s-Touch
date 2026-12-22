@@ -29,13 +29,12 @@ namespace PharaohsTouch
         private Exhibit lastPointTarget;
         private float lastPointTime = float.NegativeInfinity;
         private float fistHeldSince = float.NegativeInfinity;
-        private bool suppressFistUntilOpen;
         private float lastPalmAt = float.NegativeInfinity;
         private bool pinchArmed;
         private bool pointerVisible;
         private float pendingRotation, pendingZoom;
-        [SerializeField, Min(1f)] private float rotationDegreesPerScreen = 90f;
-        [SerializeField, Min(1f)] private float maximumRotationPerSecond = 65f;
+        [SerializeField, Min(1f)] private float rotationDegreesPerScreen = 360f;
+        [SerializeField, Min(1f)] private float maximumRotationPerSecond = 240f;
         [SerializeField, Min(.1f)] private float inspectionSmoothing = 12f;
         private float candidateSince;
         private long processedTotal;
@@ -47,6 +46,15 @@ namespace PharaohsTouch
         private float twoFingerMotion;
         private GUIStyle boxStyle, titleStyle, detailStyle;
         public Exhibit TargetExhibit => stableTarget;
+        private float lastMessageTime = float.NegativeInfinity;
+        public Vector2 PointMotionTotal { get; private set; }
+        public Vector2 TwoFingerMotionTotal { get; private set; }
+        public Vector2 PalmMotionTotal { get; private set; }
+        public float PalmWalkIntent { get; private set; }
+        public float PointRotationScale => rotationDegreesPerScreen;
+        public bool HasTrackedHand => pointerVisible && server != null && server.Connected &&
+            Time.unscaledTime - lastMessageTime < .35f;
+        public string DetectedGesture => HasTrackedHand ? currentGesture : "idle";
 
         public void Configure(GestureTcpServer tcpServer, MuseumInteractionController controller)
         { server = tcpServer; interaction = controller; }
@@ -61,6 +69,8 @@ namespace PharaohsTouch
             Application.runInBackground = true;
             // Upgrade scenes created before the responsiveness tuning while
             // retaining Inspector configurability for any lower user values.
+            rotationDegreesPerScreen = Mathf.Max(rotationDegreesPerScreen, 360f);
+            maximumRotationPerSecond = Mathf.Max(maximumRotationPerSecond, 240f);
             targetStabilityTime = Mathf.Min(targetStabilityTime, 0.08f);
             openPalmSwipeThreshold = Mathf.Min(openPalmSwipeThreshold, .065f);
             openPalmWalkActivationTime = Mathf.Min(openPalmWalkActivationTime, 0.12f);
@@ -114,11 +124,16 @@ namespace PharaohsTouch
 
         private void ProcessMessage(GestureNetworkMessage message)
         {
+            lastMessageTime = Time.unscaledTime;
             pointerVisible = message.active && message.confidence >= .55f;
-            if (pointerVisible && (message.gesture == "thumbs_down" || message.gesture == "thumbs_up" || message.gesture == "pinch"))
-                suppressFistUntilOpen = true;
-            if (pointerVisible && (message.gesture == "open_palm" || message.gesture == "point" || message.gesture == "two_fingers"))
-                suppressFistUntilOpen = false;
+            if (pointerVisible && currentGesture == message.gesture)
+            {
+                Vector2 motion = new Vector2(message.dx, message.dy);
+                if (message.gesture == "point") PointMotionTotal += motion;
+                else if (message.gesture == "two_fingers") TwoFingerMotionTotal += motion;
+                else if (message.gesture == "open_palm") PalmMotionTotal += motion;
+            }
+            PalmWalkIntent = pointerVisible && message.gesture == "open_palm" ? message.walk : 0f;
             if (message.active && message.confidence >= .55f && message.gesture == "thumbs_down")
             {
                 MuseumVisitorMenu.StopGuide();
@@ -126,6 +141,7 @@ namespace PharaohsTouch
             }
             if (MuseumVisitorMenu.IsOpen)
             {
+                fistHeldSince = float.NegativeInfinity;
                 MuseumVisitorMenu.HandleHomeGesture(message);
                 previousGesture = currentGesture;
                 currentGesture = string.IsNullOrWhiteSpace(message.gesture) ? "idle" : message.gesture;
@@ -142,6 +158,7 @@ namespace PharaohsTouch
             avatarMotor?.ReceiveGestureHeartbeat(message.active && message.confidence >= 0.55f);
             if (message.confidence < 0.55f)
             {
+                fistHeldSince = float.NegativeInfinity;
                 ClearTarget();
                 pendingRotation = pendingZoom = 0f;
                 avatarMotor?.SetMoveIntent(0f);
@@ -201,9 +218,10 @@ namespace PharaohsTouch
                     lastAction = "No target — point at an artifact first";
                 }
             }
-            if (interaction.IsInspecting && currentGesture == "point" && Mathf.Abs(message.dx) > 0.001f)
+            if (currentGesture != "point") pendingRotation = 0f;
+            if (interaction.IsInspecting && currentGesture == "point" && previousGesture == "point" && Mathf.Abs(message.dx) > 0.001f)
             {
-                pendingRotation = Mathf.Clamp(pendingRotation + message.dx * rotationDegreesPerScreen, -15f, 15f);
+                pendingRotation = Mathf.Clamp(pendingRotation + message.dx * rotationDegreesPerScreen, -180f, 180f);
                 lastAction = "Rotating selected exhibit";
                 if (Time.unscaledTime >= nextRotationLog)
                 {
@@ -287,10 +305,10 @@ namespace PharaohsTouch
                 nextAudio = Time.unscaledTime + 1f;
             }
 
-            if (currentGesture == "closed_fist" && message.active && interaction.IsInspecting && !suppressFistUntilOpen)
+            if (currentGesture == "closed_fist" && pointerVisible && interaction.IsInspecting)
             {
                 if (float.IsNegativeInfinity(fistHeldSince)) fistHeldSince = Time.unscaledTime;
-                if (Time.unscaledTime - fistHeldSince >= .6f && Time.unscaledTime >= nextClose)
+                if (Time.unscaledTime - fistHeldSince >= .5f && Time.unscaledTime >= nextClose)
                 {
                     interaction.DeselectExhibit();
                     ClearTarget();

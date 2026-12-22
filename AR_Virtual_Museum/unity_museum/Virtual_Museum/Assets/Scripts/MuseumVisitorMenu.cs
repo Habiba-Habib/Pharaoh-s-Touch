@@ -10,7 +10,7 @@ namespace PharaohsTouch
     // Visitor-facing navigation. Created only for the gallery scene.
     public sealed partial class MuseumVisitorMenu : MonoBehaviour
     {
-        private enum Page { Welcome, Gestures, Collection, Audio, About, Settings }
+        private enum Page { Welcome, Gestures, Collection, Audio, About, Settings, Practice }
         private static MuseumVisitorMenu instance;
         public static bool IsOpen => instance != null && instance.menuOpen;
         public static bool MouseLookActive => !IsOpen && Cursor.lockState == CursorLockMode.Locked;
@@ -93,8 +93,10 @@ namespace PharaohsTouch
 
         private void Update()
         {
+            if (menuOpen && page == Page.Practice) UpdateGesturePractice();
             if (Keyboard.current?.escapeKey.wasPressedThisFrame ?? false)
             {
+                if (menuOpen && page == Page.Practice) { OpenPage(Page.Gestures); return; }
                 if (MouseLookActive) SetMouseLook(false);
                 else if (!menuOpen && (interaction == null || !interaction.IsInspecting)) OpenPage(Page.Welcome);
             }
@@ -464,7 +466,7 @@ namespace PharaohsTouch
                 return;
             }
 
-            if (page == Page.Collection || page == Page.Audio || page == Page.Gestures || page == Page.About)
+            if (page == Page.Collection || page == Page.Audio || page == Page.Gestures || page == Page.About || page == Page.Practice)
             {
                 DrawExperiencePage();
                 GUI.matrix = previousMatrix;
@@ -550,45 +552,40 @@ namespace PharaohsTouch
             GUI.depth = previousDepth;
         }
 
-        private void DrawHand(Rect area, int gesture)
+        private void DrawHandSide(Rect area, int gesture)
         {
-            string key = "Hand" + gesture;
+            string key = "HandSide" + gesture;
             if (!icons.TryGetValue(key, out Texture2D texture))
             {
-                Vector2 wrist = new Vector2(.53f, .91f);
-                Vector2[] bases = { new Vector2(.34f,.68f), new Vector2(.40f,.48f),
-                    new Vector2(.54f,.44f), new Vector2(.68f,.48f), new Vector2(.80f,.56f) };
-                Vector2[] extended = { new Vector2(.12f,.45f), new Vector2(.37f,.12f),
-                    new Vector2(.55f,.07f), new Vector2(.72f,.15f), new Vector2(.90f,.30f) };
-                Vector2[] folded = { new Vector2(.43f,.69f), new Vector2(.43f,.64f),
-                    new Vector2(.55f,.61f), new Vector2(.67f,.64f), new Vector2(.77f,.70f) };
-                bool[] open = gesture switch
+                var strokes = new List<(Vector2 a, Vector2 b, float r)>();
+                Vector2 V(float x, float y) => new Vector2(x, gesture == 7 ? 1f - y : y);
+                void Line(Vector2 a, Vector2 b, float r) => strokes.Add((a, b, r));
+                Line(V(.39f,.70f), V(.35f,.94f), .13f);
+                if (gesture == 1)
                 {
-                    0 => new[] { false, true, false, false, false },
-                    1 => new[] { false, false, false, false, false },
-                    2 => new[] { false, true, false, false, false },
-                    3 => new[] { false, true, true, false, false },
-                    4 => new[] { true, true, true, true, true },
-                    5 => new[] { true, false, false, false, false },
-                    _ => new[] { false, false, false, false, false }
-                };
-                var lines = new List<(Vector2 a, Vector2 b)>();
-                var joints = new List<Vector2>();
-                for (int i = 0; i < 5; i++)
-                {
-                    Vector2 tip = open[i] ? extended[i] : folded[i];
-                    if (gesture == 1 && (i == 0 || i == 1)) tip = new Vector2(.32f,.39f);
-                    if (gesture == 5 && i == 0) tip = new Vector2(.17f,.16f);
-                    if (gesture == 7 && i == 0) tip = new Vector2(.18f,.91f);
-                    lines.Add((wrist, bases[i]));
-                    Vector2 bend = Vector2.Lerp(bases[i], tip, .55f);
-                    if (!open[i] && !(gesture == 1 && i < 2)) bend.y -= .065f;
-                    lines.Add((bases[i], bend));
-                    lines.Add((bend, tip));
-                    joints.Add(bases[i]); joints.Add(bend); joints.Add(tip);
-                    if (i > 0) lines.Add((bases[i-1], bases[i]));
+                    // The index arches down to meet the thumb tip.
+                    Line(V(.43f,.45f), V(.65f,.25f), .052f);
+                    Line(V(.65f,.25f), V(.82f,.43f), .047f);
+                    Line(V(.42f,.67f), V(.65f,.62f), .060f);
+                    Line(V(.65f,.62f), V(.82f,.43f), .047f);
                 }
-                const int width = 128, height = 160;
+                else
+                {
+                    Line(V(.39f,.49f), V(.55f,.44f), .10f);
+                    for (int i = 0; i < 3; i++)
+                    {
+                        float y = .43f + i * .085f;
+                        Line(V(.53f,y), V(.75f,y + .04f), .054f);
+                        Line(V(.75f,y + .04f), V(.65f,y + .13f), .047f);
+                    }
+                    if (gesture == 5 || gesture == 7)
+                    {
+                        Line(V(.40f,.57f), V(.36f,.34f), .065f);
+                        Line(V(.36f,.34f), V(.36f,.13f), .052f);
+                    }
+                    else Line(V(.40f,.64f), V(.66f,.65f), .065f);
+                }
+                const int width = 160, height = 220;
                 texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
                     { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear };
                 Color[] pixels = new Color[width * height];
@@ -596,18 +593,15 @@ namespace PharaohsTouch
                 for (int x = 0; x < width; x++)
                 {
                     Vector2 p = new Vector2((x + .5f) / width, 1f - (y + .5f) / height);
-                    float distance = 10f, jointDistance = 10f;
-                    foreach (var line in lines)
+                    float distance = 10f;
+                    foreach (var stroke in strokes)
                     {
-                        Vector2 d = line.b - line.a;
-                        float t = Mathf.Clamp01(Vector2.Dot(p - line.a, d) / d.sqrMagnitude);
-                        distance = Mathf.Min(distance, Vector2.Distance(p, line.a + t*d));
+                        Vector2 d = stroke.b - stroke.a;
+                        float t = Mathf.Clamp01(Vector2.Dot(p - stroke.a, d) / Mathf.Max(.00001f, d.sqrMagnitude));
+                        distance = Mathf.Min(distance, Vector2.Distance(p, stroke.a + d * t) - stroke.r);
                     }
-                    foreach (Vector2 joint in joints)
-                        jointDistance = Mathf.Min(jointDistance, Vector2.Distance(p, joint));
-                    float alpha = Mathf.Max(Mathf.Clamp01((.012f-distance)*120),
-                                            Mathf.Clamp01((.024f-jointDistance)*100));
-                    pixels[y * width + x] = new Color(gold.r, gold.g, gold.b, alpha);
+                    Color c = distance > -.012f ? gold : new Color(.78f, .53f, .28f);
+                    pixels[y * width + x] = new Color(c.r, c.g, c.b, Mathf.Clamp01((.006f - distance) * 120f));
                 }
                 texture.SetPixels(pixels);
                 texture.Apply();
@@ -615,5 +609,65 @@ namespace PharaohsTouch
             }
             GUI.DrawTexture(area, texture, ScaleMode.ScaleToFit, true);
         }
+
+        private void DrawHand(Rect area, int gesture)
+        {
+            string key = "HandIllustration" + gesture;
+            if (!icons.TryGetValue(key, out Texture2D texture))
+            {
+                // Coordinates are in a front-facing hand illustration, with the thumb on the left.
+                Vector2[] roots = { new Vector2(.32f,.65f), new Vector2(.38f,.47f),
+                    new Vector2(.51f,.43f), new Vector2(.64f,.46f), new Vector2(.75f,.52f) };
+                Vector2[] tips = { new Vector2(.14f,.42f), new Vector2(.36f,.10f),
+                    new Vector2(.51f,.06f), new Vector2(.66f,.12f), new Vector2(.80f,.24f) };
+                var strokes = new List<(Vector2 a, Vector2 b, float radius)>();
+                strokes.Add((new Vector2(.51f,.73f), new Vector2(.51f,.97f), .13f));
+                for (int i = 0; i < 5; i++)
+                {
+                    bool extended = gesture == 4 || (i == 1 && (gesture == 0 || gesture == 2 || gesture == 3))
+                        || (i == 2 && gesture == 3) || (i == 0 && (gesture == 5 || gesture == 7));
+                    Vector2 tip = extended ? tips[i] : roots[i] + new Vector2(.015f,.15f);
+                    Vector2 bend = Vector2.Lerp(roots[i], tip, .53f);
+                    if (!extended) bend += new Vector2(-.025f,.025f);
+                    if (gesture == 1 && (i == 0 || i == 1))
+                    {
+                        tip = new Vector2(.23f,.32f);
+                        bend = i == 0 ? new Vector2(.19f,.51f) : new Vector2(.34f,.25f);
+                    }
+                    if ((gesture == 5 || gesture == 7) && i == 0)
+                    {
+                        tip = gesture == 5 ? new Vector2(.22f,.15f) : new Vector2(.15f,.94f);
+                        bend = Vector2.Lerp(roots[i], tip, .5f);
+                    }
+                    strokes.Add((roots[i], bend, i == 0 ? .052f : .043f));
+                    strokes.Add((bend, tip, i == 0 ? .046f : .037f));
+                }
+                const int width = 192, height = 240;
+                texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
+                    { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear };
+                Color[] pixels = new Color[width * height];
+                for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    Vector2 p = new Vector2((x + .5f) / width, 1f - (y + .5f) / height);
+                    float palm = new Vector2((p.x - .53f) / .22f, (p.y - .61f) / .22f).magnitude;
+                    float distance = (palm - 1f) * .22f;
+                    foreach (var stroke in strokes)
+                    {
+                        Vector2 d = stroke.b - stroke.a;
+                        float t = Mathf.Clamp01(Vector2.Dot(p - stroke.a, d) / Mathf.Max(.00001f, d.sqrMagnitude));
+                        distance = Mathf.Min(distance, Vector2.Distance(p, stroke.a + d * t) - stroke.radius);
+                    }
+                    float alpha = Mathf.Clamp01(.006f - distance) * 120f;
+                    Color fill = distance > -.012f ? gold : new Color(.78f, .53f, .28f);
+                    pixels[y * width + x] = new Color(fill.r, fill.g, fill.b, Mathf.Clamp01(alpha));
+                }
+                texture.SetPixels(pixels);
+                texture.Apply();
+                icons[key] = texture;
+            }
+            GUI.DrawTexture(area, texture, ScaleMode.ScaleToFit, true);
+        }
+
     }
 }

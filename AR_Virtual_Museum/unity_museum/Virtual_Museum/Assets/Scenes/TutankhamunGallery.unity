@@ -918,59 +918,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 29515239}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1 &30296805
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 30296806}
-  - component: {fileID: 30296807}
-  m_Layer: 0
-  m_Name: Mask Selection Collider
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &30296806
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 30296805}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1657910660}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!65 &30296807
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 30296805}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 2.1497605, y: 3.0034175, z: 2.244357}
-  m_Center: {x: -0.0071870955, y: 1.5898415, z: -0.029064383}
 --- !u!1 &31812402
 GameObject:
   m_ObjectHideFlags: 0
@@ -6170,7 +6117,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 830133946}
-  - {fileID: 1657910660}
+  - {fileID: 672973381}
   m_Father: {fileID: 1251779376}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &301576720
@@ -13709,6 +13656,115 @@ RectTransform:
   m_AnchoredPosition: {x: 0, y: 0}
   m_SizeDelta: {x: 0, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!1001 &672973380
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 300718673}
+    m_Modifications:
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.58266956
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.58266956
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.58266956
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -0.004187703
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: -0.0313524
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -0.016934901
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.00000004371139
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 919132149155446097, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      propertyPath: m_Name
+      value: Tutankhamun Gold Mask - Imported Licensed Model
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1510815003}
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 672973383}
+  m_SourcePrefab: {fileID: 100100000, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+--- !u!4 &672973381 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+  m_PrefabInstance: {fileID: 672973380}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &672973382 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
+  m_PrefabInstance: {fileID: 672973380}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &672973383
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 672973382}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1b0b13bcce3ddf34d9f95d6682428d3b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PharaohsTouch.Exhibit
+  artifactName: Tutankhamun's Golden Funerary Mask
+  historicalPeriod: New Kingdom, 18th Dynasty, reign of Tutankhamun (c. 1332-1323
+    BCE)
+  description: Gold funerary mask associated with Tutankhamun. This digital asset
+    is an artist reconstruction and not a verified museum scan.
+  significance: The mask is among the best-known objects associated with Tutankhamun's
+    burial. Interpretive wording should be verified against an approved museum source
+    before release.
+  rotatableRoot: {fileID: 672973381}
+  inspectionRadius: 0.72
+  usePreferredInspectionDirection: 1
+  preferredInspectionDirection: {x: 0, y: 0, z: -1}
 --- !u!1 &673914037
 GameObject:
   m_ObjectHideFlags: 0
@@ -32261,6 +32317,59 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1508246518}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!1 &1510815002
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1510815003}
+  - component: {fileID: 1510815004}
+  m_Layer: 0
+  m_Name: Mask Selection Collider
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1510815003
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1510815002}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 672973381}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &1510815004
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1510815002}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 2.1497605, y: 3.0034175, z: 2.244357}
+  m_Center: {x: -0.0071870955, y: 1.5898415, z: -0.029064383}
 --- !u!1 &1515908631
 GameObject:
   m_ObjectHideFlags: 0
@@ -34381,115 +34490,6 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1656680322}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
---- !u!1001 &1657910659
-PrefabInstance:
-  m_ObjectHideFlags: 0
-  serializedVersion: 2
-  m_Modification:
-    serializedVersion: 3
-    m_TransformParent: {fileID: 300718673}
-    m_Modifications:
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalScale.x
-      value: 0.58266956
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalScale.y
-      value: 0.58266956
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalScale.z
-      value: 0.58266956
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalPosition.x
-      value: -0.004187703
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalPosition.y
-      value: -0.0313524
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalPosition.z
-      value: -0.016934901
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalRotation.w
-      value: -0.00000004371139
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalRotation.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalRotation.y
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalRotation.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.x
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.y
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_LocalEulerAnglesHint.z
-      value: 0
-      objectReference: {fileID: 0}
-    - target: {fileID: 919132149155446097, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      propertyPath: m_Name
-      value: Tutankhamun Gold Mask - Imported Licensed Model
-      objectReference: {fileID: 0}
-    m_RemovedComponents: []
-    m_RemovedGameObjects: []
-    m_AddedGameObjects:
-    - targetCorrespondingSourceObject: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 30296806}
-    m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 1657910662}
-  m_SourcePrefab: {fileID: 100100000, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
---- !u!4 &1657910660 stripped
-Transform:
-  m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-  m_PrefabInstance: {fileID: 1657910659}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &1657910661 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: cb6de218c0e44684a93958a728e222d3, type: 3}
-  m_PrefabInstance: {fileID: 1657910659}
-  m_PrefabAsset: {fileID: 0}
---- !u!114 &1657910662
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1657910661}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 1b0b13bcce3ddf34d9f95d6682428d3b, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::PharaohsTouch.Exhibit
-  artifactName: Tutankhamun's Golden Funerary Mask
-  historicalPeriod: New Kingdom, 18th Dynasty, reign of Tutankhamun (c. 1332-1323
-    BCE)
-  description: Gold funerary mask associated with Tutankhamun. This digital asset
-    is an artist reconstruction and not a verified museum scan.
-  significance: The mask is among the best-known objects associated with Tutankhamun's
-    burial. Interpretive wording should be verified against an approved museum source
-    before release.
-  rotatableRoot: {fileID: 1657910660}
-  inspectionRadius: 0.72
-  usePreferredInspectionDirection: 1
-  preferredInspectionDirection: {x: 0, y: 0, z: -1}
 --- !u!1 &1660333683
 GameObject:
   m_ObjectHideFlags: 0
