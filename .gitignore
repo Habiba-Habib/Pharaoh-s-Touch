@@ -3,6 +3,8 @@ AR_Virtual_Museum/unity_museum/*_Backups/
 *.bak
 
 # Unity and Python generated files
+**/Assets/_Recovery/
+**/Assets/_Recovery.meta
 **/[Ll]ibrary/
 **/[Tt]emp/
 **/[Oo]bj/

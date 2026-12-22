@@ -63,14 +63,14 @@ namespace PharaohsTouch
             float left = (Screen.width - 1100 * scale) / 2;
             float top = (Screen.height - 650 * scale) / 2;
             GUI.matrix = Matrix4x4.TRS(new Vector3(left, top, 0), Quaternion.identity, new Vector3(scale, scale, 1));
-            string title = page == Page.Collection ? "Artifact Collection" : page == Page.Audio
-                ? "Audio Guide" : page == Page.Gestures ? "Gesture Guide"
-                : page == Page.Practice ? "Gesture Practice" : "About the Museum";
-            string subtitle = page == Page.Collection ? "Browse the exhibition and open a model for closer inspection."
-                : page == Page.Audio ? "Choose an artifact to hear its recorded story."
-                : page == Page.Gestures ? "Choose a gesture to see how to use it in the gallery."
-                : page == Page.Practice ? "Follow the live feedback. Use the mouse to navigate while practicing."
-                : "A virtual exhibition of ancient Egypt.";
+            var (title, subtitle) = page switch
+            {
+                Page.Collection => ("Artifact Collection", "Browse the exhibition and open a model for closer inspection."),
+                Page.Audio => ("Audio Guide", "Choose an artifact to hear its recorded story."),
+                Page.Gestures => ("Gesture Guide", "Choose a gesture to see how to use it in the gallery."),
+                Page.Practice => ("Gesture Practice", "Follow the live feedback. Use the mouse to navigate while practicing."),
+                _ => ("About the Museum", "A virtual exhibition of ancient Egypt.")
+            };
             GUI.Label(new Rect(40, 17, 720, 24), "PHARAOH'S TOUCH   /   VIRTUAL MUSEUM", experienceKicker);
             GUI.Label(new Rect(40, 43, 800, 48), title, experienceTitle);
             GUI.Label(new Rect(40, 94, 850, 30), subtitle, experienceText);

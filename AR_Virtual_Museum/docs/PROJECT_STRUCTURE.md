@@ -16,9 +16,6 @@ This document describes the current workspace after the Tutankhamun Gallery, imp
 | `wireframes/` | Editable SVG HCI wireframe. | Design deliverable. |
 | `video_review/` and `video_review_contact.jpg` | Frames produced while reviewing a supplied test recording. | Optional evidence; not used at runtime. |
 | `tmp/` | Temporary rendering/validation output. | Reproducible and safe to clear when no report generation is running. |
-| `camera_test.py` | Original standalone webcam test. | Legacy prototype; preserved, not used by Unity. |
-| `hand_tracking.py` | Original MediaPipe landmark preview. | Legacy prototype; preserved, not used by Unity. |
-| `gesture_control.py` | Original camera-only artifact demonstration. | Legacy prototype; preserved, not used by Unity. |
 | `requirements.txt` | Pinned Python runtime dependencies. | Required setup file. |
 | `.gitignore` | Excludes Python caches, virtual environments and Unity-generated folders. | Required repository configuration. |
 

@@ -431,34 +431,43 @@ namespace PharaohsTouch
         private void OnGUI()
         {
             if (!menuOpen && interaction != null && interaction.IsInspecting) return;
+
             Styles();
             int previousDepth = GUI.depth;
             Matrix4x4 previousMatrix = GUI.matrix;
             GUI.depth = -1000;
-            if (menuOpen && page == Page.Welcome)
+
+            DrawMenu();
+
+            GUI.matrix = previousMatrix;
+            GUI.depth = previousDepth;
+        }
+
+        private void DrawMenu()
+        {
+            if (!menuOpen)
+            {
+                DrawGalleryChrome(false);
+                return;
+            }
+
+            if (page == Page.Welcome)
             {
                 DrawHomeScreen();
-                GUI.matrix = previousMatrix;
-                GUI.depth = previousDepth;
-                return;
-            }
-            if (!menuOpen || page == Page.Welcome)
-            {
-                DrawGalleryChrome(menuOpen);
-                GUI.matrix = previousMatrix;
-                GUI.depth = previousDepth;
                 return;
             }
 
-            if (page == Page.Collection || page == Page.Audio || page == Page.Gestures || page == Page.About || page == Page.Practice)
+            if (page != Page.Settings)
             {
                 DrawExperiencePage();
-                GUI.matrix = previousMatrix;
-                GUI.depth = previousDepth;
                 return;
             }
 
-            // Settings is the remaining page after the navigation and experience pages.
+            DrawSettingsPage();
+        }
+
+        private void DrawSettingsPage()
+        {
             Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.01f, .015f, .025f, .92f));
             float scale = Mathf.Max(.01f, Mathf.Min(Screen.width / 1100f, Screen.height / 650f));
             GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 1100 * scale) / 2,
@@ -468,8 +477,6 @@ namespace PharaohsTouch
             GUI.Label(new Rect(45, 30, 900, 28), "PHARAOH'S TOUCH  /  VIRTUAL MUSEUM", small);
             if (GUI.Button(new Rect(925, 30, 125, 34), "Back", button)) OpenPage(Page.Welcome);
             DrawSettings();
-            GUI.matrix = previousMatrix;
-            GUI.depth = previousDepth;
         }
     }
 }

@@ -1,6 +1,11 @@
 """Webcam gesture service and TCP client for Pharaoh's Touch."""
 from __future__ import annotations
-import argparse, json, os, sys, time, types
+import argparse
+import json
+import os
+import sys
+import time
+import types
 from dataclasses import asdict
 from collections import deque
 
@@ -12,7 +17,8 @@ _sounddevice_stub = types.ModuleType("sounddevice")
 _sounddevice_stub.InputStream = object
 sys.modules["sounddevice"] = _sounddevice_stub
 
-import cv2, mediapipe as mp
+import cv2
+import mediapipe as mp
 try:
     from .gesture_detection import Gesture, GestureClassifier
     from .tcp_client import GestureMessage, GestureTcpClient
@@ -29,8 +35,11 @@ except ImportError:
 class StableGesture:
     """Gesture voting with extra fist activation and release hysteresis."""
     def __init__(self, frames=3, fist_frames=5, fist_release_frames=3):
-        self.history, self.value = deque(maxlen=max(frames, fist_frames)), Gesture.IDLE
-        self.frames, self.fist_frames, self.fist_release_frames = frames, fist_frames, fist_release_frames
+        self.history = deque(maxlen=max(frames, fist_frames))
+        self.value = Gesture.IDLE
+        self.frames = frames
+        self.fist_frames = fist_frames
+        self.fist_release_frames = fist_release_frames
     def update(self, value):
         if self.value == Gesture.PINCH and value != Gesture.PINCH:
             self.value = Gesture.IDLE
@@ -55,8 +64,10 @@ class StableGesture:
 
 def parse_args():
     p = argparse.ArgumentParser(description="Track hands and control the Unity museum")
-    p.add_argument("--camera", type=int, default=0); p.add_argument("--host", default="127.0.0.1")
-    p.add_argument("--port", type=int, default=5055); p.add_argument("--no-network", action="store_true")
+    p.add_argument("--camera", type=int, default=0)
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=5055)
+    p.add_argument("--no-network", action="store_true")
     p.add_argument("--stop-file", help=argparse.SUPPRESS)
     return p.parse_args()
 
@@ -79,7 +90,9 @@ def open_camera(camera_index):
     return None
 
 def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file=None):
-    hands_api, classifier, stable = mp.solutions.hands, GestureClassifier(), StableGesture()
+    hands_api = mp.solutions.hands
+    classifier = GestureClassifier()
+    stable = StableGesture()
     palm_walk = PalmWalk()
     pointer_filter = PointerFilter()
     steering = PalmSteering()
@@ -187,8 +200,11 @@ def run(camera_index=0, host="127.0.0.1", port=5055, no_network=False, stop_file
                     preview_on_top = True
                 if cv2.waitKey(1) & 0xFF in (ord('q'), ord('Q'), 27): return 0
     finally:
-        camera.release(); cv2.destroyAllWindows()
-        if transport: transport.close()
+        camera.release()
+        cv2.destroyAllWindows()
+        if transport:
+            transport.close()
 
 if __name__ == "__main__":
-    a=parse_args(); raise SystemExit(run(a.camera,a.host,a.port,a.no_network,a.stop_file))
+    args = parse_args()
+    raise SystemExit(run(args.camera, args.host, args.port, args.no_network, args.stop_file))
