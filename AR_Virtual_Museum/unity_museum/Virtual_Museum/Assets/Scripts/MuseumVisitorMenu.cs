@@ -43,13 +43,10 @@ namespace PharaohsTouch
         private Vector2 scroll;
         private string notice = "";
         private int selectedGesture;
-        private GUIStyle heading, subheading, body, small, button;
-        private GUIStyle chromeText, chromeBold, chromeSmall;
-        private GUIStyle chromeButton, chromePrompt, chromeAction, roundStyle;
+        private GUIStyle heading, body, small, button;
+        private GUIStyle roundStyle;
         private Texture2D roundedTexture;
         private readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
-        private float messageUntil;
-        private string galleryMessage = "";
         private readonly Color gold = new Color(.88f, .68f, .34f);
         private readonly Color ink = new Color(.035f, .045f, .065f, 1f);
 
@@ -220,8 +217,6 @@ namespace PharaohsTouch
             if (heading != null) return;
             heading = new GUIStyle(GUI.skin.label) { fontSize = 38, fontStyle = FontStyle.Bold, wordWrap = true };
             heading.normal.textColor = gold;
-            subheading = new GUIStyle(GUI.skin.label) { fontSize = 25, fontStyle = FontStyle.Bold };
-            subheading.normal.textColor = gold;
             body = new GUIStyle(GUI.skin.label) { fontSize = 19, wordWrap = true };
             body.normal.textColor = new Color(.95f, .93f, .87f);
             small = new GUIStyle(body) { fontSize = 15 };
@@ -239,18 +234,7 @@ namespace PharaohsTouch
 
         private void ChromeStyles()
         {
-            if (chromeText != null) return;
-            Color dark = new Color(.12f, .11f, .09f);
-            chromeText = new GUIStyle(GUI.skin.label) { fontSize = 22, alignment = TextAnchor.MiddleLeft };
-            chromeText.normal.textColor = dark;
-            chromeBold = new GUIStyle(chromeText) { fontSize = 25, fontStyle = FontStyle.Bold };
-            chromeSmall = new GUIStyle(chromeText) { fontSize = 17 };
-            chromeButton = new GUIStyle(chromeBold) { fontSize = 19, alignment = TextAnchor.MiddleCenter };
-            chromeButton.hover.textColor = new Color(.55f, .32f, .09f);
-            chromeButton.active.textColor = dark;
-            chromePrompt = new GUIStyle(chromeBold) { alignment = TextAnchor.MiddleCenter, fontSize = 21 };
-            chromeAction = new GUIStyle(chromeButton);
-            chromeAction.normal.textColor = Color.white;
+            if (roundStyle != null) return;
             roundedTexture = new Texture2D(48, 48, TextureFormat.RGBA32, false) { hideFlags = HideFlags.HideAndDontSave };
             Color[] pixels = new Color[48 * 48];
             for (int y = 0; y < 48; y++)
@@ -474,200 +458,18 @@ namespace PharaohsTouch
                 return;
             }
 
-            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.01f, .015f, .025f, page == Page.Welcome ? .42f : .92f));
-            float scale = Mathf.Min(Screen.width / 1100f, Screen.height / 650f);
-            float left = (Screen.width - 1100f * scale) / 2f;
-            float top = (Screen.height - 650f * scale) / 2f;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(left, top, 0), Quaternion.identity, new Vector3(scale, scale, 1));
-            float cardWidth = 1070f;
-            Fill(new Rect(15, 15, cardWidth, 620), gold);
-            Fill(new Rect(17, 17, cardWidth - 4, 616), ink);
+            // Settings is the remaining page after the navigation and experience pages.
+            Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(.01f, .015f, .025f, .92f));
+            float scale = Mathf.Max(.01f, Mathf.Min(Screen.width / 1100f, Screen.height / 650f));
+            GUI.matrix = Matrix4x4.TRS(new Vector3((Screen.width - 1100 * scale) / 2,
+                (Screen.height - 650 * scale) / 2, 0), Quaternion.identity, new Vector3(scale, scale, 1));
+            Fill(new Rect(15, 15, 1070, 620), gold);
+            Fill(new Rect(17, 17, 1066, 616), ink);
             GUI.Label(new Rect(45, 30, 900, 28), "PHARAOH'S TOUCH  /  VIRTUAL MUSEUM", small);
-            if (page != Page.Welcome && GUI.Button(new Rect(925, 30, 125, 34), "Back", button))
-                OpenPage(Page.Welcome);
-
-            if (page == Page.Gestures)
-            {
-                GUI.Label(new Rect(45, 75, 850, 55), "Gesture Guide", heading);
-                string[] gestures = { "Point", "Pinch", "Move index finger", "Move two fingers",
-                    "Swipe open palm", "Thumbs up", "Closed fist" };
-                string[] descriptions = { "Aim your index finger at an artifact.",
-                    "Bring your thumb and index finger together to select the targeted artifact.",
-                    "With an artifact selected, move your index finger left or right to rotate it.",
-                    "Move two raised fingers up or down to zoom in or out.",
-                    "Swipe an open palm left or right to move to the next or previous exhibit.",
-                    "Raise your thumb to play the selected artifact's audio guide.",
-                    "Close your hand into a fist to return to the gallery." };
-                for (int i = 0; i < gestures.Length; i++)
-                    if (GUI.Button(new Rect(48, 144 + i * 53, 310, 44),
-                        (selectedGesture == i ? "  >  " : "") + gestures[i], button)) selectedGesture = i;
-                Fill(new Rect(390, 144, 650, 365), new Color(.09f, .11f, .15f));
-                DrawHand(new Rect(415, 165, 245, 310), selectedGesture);
-                GUI.Label(new Rect(680, 200, 330, 55), gestures[selectedGesture], subheading);
-                GUI.Label(new Rect(680, 265, 330, 180), descriptions[selectedGesture], body);
-                if (GUI.Button(new Rect(48, 535, 230, 43), "Return to gallery", button)) CloseMenu();
-            }
-            else if (page == Page.Collection || page == Page.Audio)
-            {
-                GUI.Label(new Rect(45, 75, 850, 55), page == Page.Collection ? "Artifact Collection" : "Audio Guides", heading);
-                GUI.Label(new Rect(48, 133, 950, 32), page == Page.Collection
-                    ? "Choose an exhibit to inspect its model and information." : "Choose an exhibit to listen to its recorded guide.", body);
-                scroll = GUI.BeginScrollView(new Rect(45, 176, 1000, 350), scroll,
-                    new Rect(0, 0, 965, Mathf.Max(350, exhibits.Length * 48)));
-                for (int i = 0; i < exhibits.Length; i++)
-                {
-                    Exhibit exhibit = exhibits[i];
-                    GUI.Label(new Rect(5, i * 48 + 5, 715, 38), exhibit.ArtifactName, body);
-                    if (GUI.Button(new Rect(730, i * 48 + 3, 220, 38),
-                        page == Page.Collection ? "Inspect" : "Play guide", button))
-                    {
-                        if (page == Page.Collection && interaction != null)
-                        {
-                            CloseMenu();
-                            interaction.SelectFromCollection(exhibit);
-                        }
-                        else if (page == Page.Audio)
-                            notice = PlayGuide(exhibit) ? "Playing the selected guide." : "Audio guide unavailable.";
-                    }
-                }
-                GUI.EndScrollView();
-                GUI.Label(new Rect(48, 548, 500, 35), notice, small);
-                if (page == Page.Audio && GUI.Button(new Rect(585, 543, 150, 40), "Stop audio", button)) StopGuide();
-                if (GUI.Button(new Rect(755, 543, 285, 40), "Return to gallery", button)) CloseMenu();
-            }
-            else if (page == Page.Settings)
-            {
-                DrawSettings();
-            }
-            else
-            {
-                GUI.Label(new Rect(45, 75, 850, 55), "Museum Information", heading);
-                GUI.Label(new Rect(48, 155, 920, 180),
-                    "Pharaoh's Touch is a virtual exhibition about ancient Egyptian artifacts associated with Tutankhamun. Explore the models, read their historical context and significance, and listen to the guides. Digital models may be artist reconstructions. Individual labels describe any known uncertainties.", body);
-                GUI.Label(new Rect(48, 350, 920, 100),
-                    "Use WASD to walk, the mouse or Q and E to turn, and Esc to release the cursor. Click an exhibit to inspect it, drag to rotate, and scroll to zoom.", body);
-                if (GUI.Button(new Rect(48, 535, 230, 43), "Return to gallery", button)) CloseMenu();
-            }
+            if (GUI.Button(new Rect(925, 30, 125, 34), "Back", button)) OpenPage(Page.Welcome);
+            DrawSettings();
             GUI.matrix = previousMatrix;
             GUI.depth = previousDepth;
         }
-
-        private void DrawHandSide(Rect area, int gesture)
-        {
-            string key = "HandSide" + gesture;
-            if (!icons.TryGetValue(key, out Texture2D texture))
-            {
-                var strokes = new List<(Vector2 a, Vector2 b, float r)>();
-                Vector2 V(float x, float y) => new Vector2(x, gesture == 7 ? 1f - y : y);
-                void Line(Vector2 a, Vector2 b, float r) => strokes.Add((a, b, r));
-                Line(V(.39f,.70f), V(.35f,.94f), .13f);
-                if (gesture == 1)
-                {
-                    // The index arches down to meet the thumb tip.
-                    Line(V(.43f,.45f), V(.65f,.25f), .052f);
-                    Line(V(.65f,.25f), V(.82f,.43f), .047f);
-                    Line(V(.42f,.67f), V(.65f,.62f), .060f);
-                    Line(V(.65f,.62f), V(.82f,.43f), .047f);
-                }
-                else
-                {
-                    Line(V(.39f,.49f), V(.55f,.44f), .10f);
-                    for (int i = 0; i < 3; i++)
-                    {
-                        float y = .43f + i * .085f;
-                        Line(V(.53f,y), V(.75f,y + .04f), .054f);
-                        Line(V(.75f,y + .04f), V(.65f,y + .13f), .047f);
-                    }
-                    if (gesture == 5 || gesture == 7)
-                    {
-                        Line(V(.40f,.57f), V(.36f,.34f), .065f);
-                        Line(V(.36f,.34f), V(.36f,.13f), .052f);
-                    }
-                    else Line(V(.40f,.64f), V(.66f,.65f), .065f);
-                }
-                const int width = 160, height = 220;
-                texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
-                    { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear };
-                Color[] pixels = new Color[width * height];
-                for (int y = 0; y < height; y++)
-                for (int x = 0; x < width; x++)
-                {
-                    Vector2 p = new Vector2((x + .5f) / width, 1f - (y + .5f) / height);
-                    float distance = 10f;
-                    foreach (var stroke in strokes)
-                    {
-                        Vector2 d = stroke.b - stroke.a;
-                        float t = Mathf.Clamp01(Vector2.Dot(p - stroke.a, d) / Mathf.Max(.00001f, d.sqrMagnitude));
-                        distance = Mathf.Min(distance, Vector2.Distance(p, stroke.a + d * t) - stroke.r);
-                    }
-                    Color c = distance > -.012f ? gold : new Color(.78f, .53f, .28f);
-                    pixels[y * width + x] = new Color(c.r, c.g, c.b, Mathf.Clamp01((.006f - distance) * 120f));
-                }
-                texture.SetPixels(pixels);
-                texture.Apply();
-                icons[key] = texture;
-            }
-            GUI.DrawTexture(area, texture, ScaleMode.ScaleToFit, true);
-        }
-
-        private void DrawHand(Rect area, int gesture)
-        {
-            string key = "HandIllustration" + gesture;
-            if (!icons.TryGetValue(key, out Texture2D texture))
-            {
-                // Coordinates are in a front-facing hand illustration, with the thumb on the left.
-                Vector2[] roots = { new Vector2(.32f,.65f), new Vector2(.38f,.47f),
-                    new Vector2(.51f,.43f), new Vector2(.64f,.46f), new Vector2(.75f,.52f) };
-                Vector2[] tips = { new Vector2(.14f,.42f), new Vector2(.36f,.10f),
-                    new Vector2(.51f,.06f), new Vector2(.66f,.12f), new Vector2(.80f,.24f) };
-                var strokes = new List<(Vector2 a, Vector2 b, float radius)>();
-                strokes.Add((new Vector2(.51f,.73f), new Vector2(.51f,.97f), .13f));
-                for (int i = 0; i < 5; i++)
-                {
-                    bool extended = gesture == 4 || (i == 1 && (gesture == 0 || gesture == 2 || gesture == 3))
-                        || (i == 2 && gesture == 3) || (i == 0 && (gesture == 5 || gesture == 7));
-                    Vector2 tip = extended ? tips[i] : roots[i] + new Vector2(.015f,.15f);
-                    Vector2 bend = Vector2.Lerp(roots[i], tip, .53f);
-                    if (!extended) bend += new Vector2(-.025f,.025f);
-                    if (gesture == 1 && (i == 0 || i == 1))
-                    {
-                        tip = new Vector2(.23f,.32f);
-                        bend = i == 0 ? new Vector2(.19f,.51f) : new Vector2(.34f,.25f);
-                    }
-                    if ((gesture == 5 || gesture == 7) && i == 0)
-                    {
-                        tip = gesture == 5 ? new Vector2(.22f,.15f) : new Vector2(.15f,.94f);
-                        bend = Vector2.Lerp(roots[i], tip, .5f);
-                    }
-                    strokes.Add((roots[i], bend, i == 0 ? .052f : .043f));
-                    strokes.Add((bend, tip, i == 0 ? .046f : .037f));
-                }
-                const int width = 192, height = 240;
-                texture = new Texture2D(width, height, TextureFormat.RGBA32, false)
-                    { hideFlags = HideFlags.HideAndDontSave, filterMode = FilterMode.Bilinear };
-                Color[] pixels = new Color[width * height];
-                for (int y = 0; y < height; y++)
-                for (int x = 0; x < width; x++)
-                {
-                    Vector2 p = new Vector2((x + .5f) / width, 1f - (y + .5f) / height);
-                    float palm = new Vector2((p.x - .53f) / .22f, (p.y - .61f) / .22f).magnitude;
-                    float distance = (palm - 1f) * .22f;
-                    foreach (var stroke in strokes)
-                    {
-                        Vector2 d = stroke.b - stroke.a;
-                        float t = Mathf.Clamp01(Vector2.Dot(p - stroke.a, d) / Mathf.Max(.00001f, d.sqrMagnitude));
-                        distance = Mathf.Min(distance, Vector2.Distance(p, stroke.a + d * t) - stroke.radius);
-                    }
-                    float alpha = Mathf.Clamp01(.006f - distance) * 120f;
-                    Color fill = distance > -.012f ? gold : new Color(.78f, .53f, .28f);
-                    pixels[y * width + x] = new Color(fill.r, fill.g, fill.b, Mathf.Clamp01(alpha));
-                }
-                texture.SetPixels(pixels);
-                texture.Apply();
-                icons[key] = texture;
-            }
-            GUI.DrawTexture(area, texture, ScaleMode.ScaleToFit, true);
-        }
-
     }
 }

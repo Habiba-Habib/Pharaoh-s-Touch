@@ -10,15 +10,12 @@ namespace PharaohsTouch
         private FirstPersonGalleryController firstPerson;
         [SerializeField, Range(0.05f, 1f)] private float selectionCooldown = 0.55f;
         [SerializeField, Range(0.05f, 1f)] private float openPalmCooldown = 0.65f;
-        [SerializeField] private float rotationGain = 900f;
         [SerializeField] private float zoomGain = 5f;
         [SerializeField, Range(0.05f, 0.5f)] private float targetStabilityTime = 0.08f;
         [SerializeField, Range(0.03f, 0.3f)] private float openPalmSwipeThreshold = 0.09f;
         [SerializeField, Range(0.05f, 1f)] private float openPalmWalkActivationTime = 0.12f;
-        [SerializeField, Range(0.01f, 0.15f)] private float openPalmWalkHorizontalTolerance = 0.045f;
         [SerializeField, Range(0.05f, 1f)] private float twoFingerWalkActivationTime = 0.12f;
         [SerializeField, Range(0.01f, 0.15f)] private float twoFingerMovementTolerance = 0.055f;
-        [SerializeField] private float avatarTurnGain = 32f;
         private float nextSelection;
         private string currentGesture = "idle";
         private string previousGesture = "idle";
