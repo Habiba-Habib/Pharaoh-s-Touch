@@ -9,8 +9,13 @@ namespace PharaohsTouch
         private bool homeViewActive, previousCameraEnabled, canvasWasEnabled;
         private float homeOpenedAt;
         private Vector2 homePointer, homePoint, homePinchPosition;
+        private Vector2 homeScrollOffset;
+        private Rect homeScrollBounds;
+        private bool homeScrollActive;
         private float homePointerAt = float.NegativeInfinity, homePointAt = float.NegativeInfinity;
         private float homePinchAt = float.NegativeInfinity;
+        private float homeLastPinchAt = float.NegativeInfinity;
+        private bool homePinchHeld;
         private string homeGesture = "idle";
         private bool homePinchPending;
         private Texture2D homeShade;
@@ -112,7 +117,8 @@ namespace PharaohsTouch
 
         public static void HandleHomeGesture(GestureNetworkMessage message)
         {
-            if (instance == null || !instance.menuOpen || instance.page == Page.Practice) return;
+            if (instance == null || !instance.menuOpen ||
+                (instance.page == Page.Practice && !instance.practiceComplete)) return;
             instance.ReceiveHomeGesture(message);
         }
 
@@ -131,8 +137,12 @@ namespace PharaohsTouch
                 return;
             }
             string gesture = message.gesture ?? "idle";
-            Vector2 position = new Vector2(Mathf.Clamp01(message.x), Mathf.Clamp01(message.y));
+            Vector2 position = new Vector2(
+                Mathf.InverseLerp(.20f, .80f, message.x),
+                Mathf.InverseLerp(.20f, .80f, message.y));
             float now = Time.unscaledTime;
+            // A brief tracking dip must not turn one held pinch into two clicks.
+            if (now - homeLastPinchAt > .20f) homePinchHeld = false;
             if (gesture == "point")
             {
                 homePointer = homePoint = position;
@@ -142,8 +152,10 @@ namespace PharaohsTouch
             {
                 homePointer = now - homePointAt < .8f ? homePoint : position;
                 homePointerAt = now;
-                if (homeGesture != "pinch")
+                homeLastPinchAt = now;
+                if (!homePinchHeld)
                 {
+                    homePinchHeld = true;
                     homePinchPosition = homePointer;
                     homePinchAt = now;
                     homePinchPending = true;
@@ -157,22 +169,48 @@ namespace PharaohsTouch
         {
             Vector3 pixel = new Vector3(normalized.x * Screen.width, (1f - normalized.y) * Screen.height, 0);
             Vector3 local = GUI.matrix.inverse.MultiplyPoint3x4(pixel);
-            return new Vector2(local.x, local.y);
+            return new Vector2(local.x, local.y) + homeScrollOffset;
+        }
+
+        private Vector2 BeginMenuScroll(Rect viewport, Vector2 position, Rect content)
+        {
+            Vector2 result = GUI.BeginScrollView(viewport, position, content);
+            homeScrollOffset = result - viewport.position;
+            homeScrollBounds = new Rect(result.x, result.y, viewport.width, viewport.height);
+            homeScrollActive = true;
+            return result;
+        }
+
+        private void EndMenuScroll()
+        {
+            GUI.EndScrollView();
+            homeScrollOffset = Vector2.zero;
+            homeScrollActive = false;
         }
 
         private bool HomeHover(Rect r)
         {
             if (menuOpen && Time.unscaledTime - homePointerAt < .35f)
-                return r.Contains(HomeGuiPosition(homePointer));
+                return HomeHit(r, homePointer);
             return r.Contains(Event.current.mousePosition);
+        }
+
+        private bool HomeHit(Rect buttonRect, Vector2 pointerPosition)
+        {
+            // Allow a small margin for hand-tracking jitter around buttons.
+            Rect hit = new Rect(buttonRect.x - 5, buttonRect.y - 5,
+                buttonRect.width + 10, buttonRect.height + 10);
+            Vector2 local = HomeGuiPosition(pointerPosition);
+            return (!homeScrollActive || homeScrollBounds.Contains(local)) && hit.Contains(local);
         }
 
         private bool HomeClick(Rect r)
         {
+            if (!GUI.enabled) return false;
             bool mouseClick = GUI.Button(r, GUIContent.none, GUIStyle.none);
             if (menuOpen && Event.current.type == EventType.Repaint &&
-                homePinchPending && Time.unscaledTime - homePinchAt < .5f &&
-                r.Contains(HomeGuiPosition(homePinchPosition)))
+                homePinchPending && Time.unscaledTime - homePinchAt < .75f &&
+                HomeHit(r, homePinchPosition))
             {
                 homePinchPending = false;
                 return true;
@@ -242,9 +280,9 @@ namespace PharaohsTouch
             GUI.Label(new Rect(25, titleY + 58, w - 50, 31), "Explore. Discover. Experience.", homeSubtitle);
             Fill(new Rect(w / 2 - 36, titleY + 96, 72, 1), new Color(gold.r, gold.g, gold.b, .8f));
 
-            DrawViewChoices(w / 2, titleY + 105);
-            GUI.Label(new Rect(w / 2 - 180, titleY + 169, 360, 24), "Press F8 to switch views during your visit", homeGuide);
-            Rect start = new Rect(w / 2 - 92, titleY + 195, 184, 44);
+            DrawViewChoices(w / 2, h * .28f);
+            GUI.Label(new Rect(w / 2 - 180, h * .28f + 63, 360, 24), "Press F8 to switch views during your visit", homeGuide);
+            Rect start = new Rect(w / 2 - 92, h * .28f + 90, 184, 44);
             Pill(start, HomeHover(start) ? homeIvory : gold);
             GUI.Label(start, "Start Exploring", homeStart);
             if (HomeClick(start)) { BeginWalk(); return; }
@@ -252,26 +290,28 @@ namespace PharaohsTouch
             string[] captions = { "Discover ancient artifacts", "Hear the stories", "About the experience", "Learn the hand controls" };
             string[] symbols = { "Home Temple", "Home Audio", "Home Info", "Home Point" };
             Page[] destinations = { Page.Collection, Page.Audio, Page.About, Page.Gestures };
-            float gap = 16, cardHeight = 122;
-            float cardWidth = Mathf.Min(270, (w - inset * 2 - gap * 3) / 4);
-            float total = cardWidth * 4 + gap * 3;
-            float cardY = h - 205;
+            // Keep all four cards in the middle of the reachable camera area.
+            float gap = 12, cardHeight = 86;
+            float cardWidth = Mathf.Min(280, (w - inset * 2 - gap) / 2);
+            float total = cardWidth * 2 + gap;
+            float cardY = h * .28f + 148;
             for (int i = 0; i < titles.Length; i++)
             {
-                Rect card = new Rect((w - total) / 2 + i * (cardWidth + gap), cardY, cardWidth, cardHeight);
+                Rect card = new Rect((w - total) / 2 + (i % 2) * (cardWidth + gap),
+                    cardY + (i / 2) * (cardHeight + gap), cardWidth, cardHeight);
                 bool hover = HomeHover(card);
                 Pill(card, new Color(gold.r, gold.g, gold.b, hover ? .95f : .48f));
                 Pill(new Rect(card.x + 1, card.y + 1, card.width - 2, card.height - 2),
                     hover ? new Color(.12f, .105f, .085f, 1) : new Color(.035f, .045f, .065f, 1));
-                GUI.DrawTexture(new Rect(card.center.x - 16, card.y + 9, 32, 32),
+                GUI.DrawTexture(new Rect(card.center.x - 12, card.y + 5, 24, 24),
                     IconTexture(symbols[i]), ScaleMode.ScaleToFit, true);
-                GUI.Label(new Rect(card.x + 5, card.y + 43, card.width - 10, 35), titles[i], homeCardTitle);
-                GUI.Label(new Rect(card.x + 5, card.y + 78, card.width - 10, 27), captions[i], homeCardText);
+                GUI.Label(new Rect(card.x + 5, card.y + 29, card.width - 10, 30), titles[i], homeCardTitle);
+                GUI.Label(new Rect(card.x + 5, card.y + 57, card.width - 10, 23), captions[i], homeCardText);
                 if (HomeClick(card)) OpenPage(destinations[i]);
             }
 
             float guideWidth = Mathf.Min(620, w - inset * 2);
-            Rect guide = new Rect((w - guideWidth) / 2, h - 65, guideWidth, 43);
+            Rect guide = new Rect((w - guideWidth) / 2, h * .28f + 340, guideWidth, 43);
             Pill(guide, new Color(.56f, .42f, .23f, .56f));
             Pill(new Rect(guide.x + 1, guide.y + 1, guide.width - 2, guide.height - 2), homeDark);
             string[] hints = { "Point to Select", "Pinch to Open", "Rotate & Zoom" };

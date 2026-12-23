@@ -74,7 +74,6 @@ namespace PharaohsTouch
             GUI.Label(new Rect(40, 17, 720, 24), "PHARAOH'S TOUCH   /   VIRTUAL MUSEUM", experienceKicker);
             GUI.Label(new Rect(40, 43, 800, 48), title, experienceTitle);
             GUI.Label(new Rect(40, 94, 850, 30), subtitle, experienceText);
-            if (ExperienceButton(new Rect(934, 28, 126, 38), "Home")) OpenPage(Page.Welcome);
             Fill(new Rect(40, 130, 1020, 1), pageLine);
 
             if (page == Page.Collection || page == Page.Audio) DrawArtifactCards();
@@ -84,7 +83,8 @@ namespace PharaohsTouch
 
             if (page == Page.Gestures || page == Page.Practice)
                 GUI.Label(new Rect(40, 605, 520, 30), "Hand photos: HaGRID | Credits in GesturePhotos", experienceKicker);
-            if (ExperienceButton(new Rect(866, 605, 194, 36), "Return to gallery")) CloseMenu();
+            if (ExperienceButton(new Rect(340, 605, 190, 36), "Home")) OpenPage(Page.Welcome);
+            if (ExperienceButton(new Rect(544, 605, 216, 36), "Return to gallery")) CloseMenu();
             if (menuOpen) DrawHomePointer();
         }
 
@@ -97,7 +97,7 @@ namespace PharaohsTouch
             }
             const float width = 328, height = 215, gap = 18;
             int rows = Mathf.CeilToInt(exhibits.Length / 3f);
-            scroll = GUI.BeginScrollView(new Rect(40, 141, 1020, 455), scroll,
+            scroll = BeginMenuScroll(new Rect(40, 141, 1020, 455), scroll,
                 new Rect(0, 0, 994, Mathf.Max(455, rows * (height + gap))));
             for (int i = 0; i < exhibits.Length; i++)
             {
@@ -118,7 +118,7 @@ namespace PharaohsTouch
                     {
                         CloseMenu();
                         interaction.SelectFromCollection(exhibit);
-                        GUI.EndScrollView();
+                        EndMenuScroll();
                         return;
                     }
                     else if (page == Page.Audio)
@@ -128,7 +128,7 @@ namespace PharaohsTouch
                     }
                 }
             }
-            GUI.EndScrollView();
+            EndMenuScroll();
             if (page == Page.Audio && player != null && player.isPlaying && player.clip != null)
             {
                 float progress = Mathf.Clamp01(player.time / Mathf.Max(.01f, player.clip.length));
@@ -150,9 +150,9 @@ namespace PharaohsTouch
             string transcript = exhibit.ArtifactName + ". " + exhibit.HistoricalPeriod + " " +
                 exhibit.Description + " " + exhibit.Significance;
             float height = Mathf.Max(300, experienceText.CalcHeight(new GUIContent(transcript), 605));
-            scroll = GUI.BeginScrollView(new Rect(415, 205, 615, 330), scroll, new Rect(0, 0, 605, height + 12));
+            scroll = BeginMenuScroll(new Rect(415, 205, 615, 330), scroll, new Rect(0, 0, 605, height + 12));
             GUI.Label(new Rect(0, 0, 605, height), transcript, experienceText);
-            GUI.EndScrollView();
+            EndMenuScroll();
             float progress = player.clip.length > 0 ? Mathf.Clamp01(player.time / player.clip.length) : 0;
             Fill(new Rect(415, 548, 610, 4), pageLine);
             Fill(new Rect(415, 548, 610 * progress, 4), gold);
@@ -259,8 +259,7 @@ namespace PharaohsTouch
             bool practice = page == Page.Practice;
             int gesture = practice ? PracticeArtPose(practiceStep) : selectedGesture;
             GUI.Label(new Rect(22, 12, 360, 26), "PHARAOH'S TOUCH / GESTURE GUIDE", experienceKicker);
-            if (ExperienceButton(new Rect(440, 12, 98, 34), "Home")) { OpenPage(Page.Welcome); return; }
-            scroll = GUI.BeginScrollView(new Rect(0, 52, width, Mathf.Max(1, height - 52)), scroll,
+            scroll = BeginMenuScroll(new Rect(0, 52, width, Mathf.Max(1, height - 104)), scroll,
                 new Rect(0, 0, 540, 800));
             GUI.Label(new Rect(22, 8, 510, 44), practice ? "Gesture Practice" : "Gesture Guide", experienceTitle);
             if (!practice)
@@ -280,7 +279,7 @@ namespace PharaohsTouch
                 GUI.Label(new Rect(22, 140, 494, 70), "All nine gestures recognized.", experienceText);
                 if (ExperienceButton(new Rect(22, 225, 494, 42), "Practice again")) ResetGesturePractice();
                 if (ExperienceButton(new Rect(22, 280, 494, 42), "Gesture guide")) OpenPage(Page.Gestures);
-                GUI.EndScrollView();
+                EndMenuScroll();
                 return;
             }
             DrawGesturePhoto(new Rect(22, 104, 494, 350), gesture);
@@ -303,7 +302,8 @@ namespace PharaohsTouch
                 { ResetGesturePractice(); OpenPage(Page.Practice); }
                 if (ExperienceButton(new Rect(22, 648, 494, 34), "Return to gallery")) CloseMenu();
             }
-            GUI.EndScrollView();
+            EndMenuScroll();
+            if (ExperienceButton(new Rect(180, height - 44, 200, 36), "Home")) OpenPage(Page.Welcome);
             if (menuOpen) DrawHomePointer();
         }
         private readonly int[] practiceGestures = { 1, 0, 2, 3, 4, 5, 6, 7, 8 };
@@ -393,7 +393,12 @@ namespace PharaohsTouch
         private void AdvancePractice()
         {
             if (!practicePassed[practiceStep]) return;
-            if (practiceStep == practiceGestures.Length - 1) { practiceComplete = true; return; }
+            if (practiceStep == practiceGestures.Length - 1)
+            {
+                practiceComplete = true;
+                ResetHomeGesture();
+                return;
+            }
             SetPracticeStep(practiceStep + 1);
         }
 
@@ -432,13 +437,14 @@ namespace PharaohsTouch
                     (Screen.height - 720 * scale) / 2, 0), Quaternion.identity, new Vector3(scale, scale, 1));
                 ExperiencePanel(new Rect(0, 0, 560, 720));
                 GUI.Label(new Rect(20, 12, 440, 42), "Gesture Practice", experienceTitle);
-                if (ExperienceButton(new Rect(482, 14, 58, 38), "X")) { OpenPage(Page.Gestures); GUI.matrix = original; return; }
+                if (!practiceComplete && ExperienceButton(new Rect(482, 14, 58, 38), "X")) { OpenPage(Page.Gestures); GUI.matrix = original; return; }
                 if (practiceComplete)
                 {
                     GUI.Label(new Rect(28, 100, 500, 70), "Practice complete", experienceTitle);
                     GUI.Label(new Rect(28, 175, 500, 70), "All nine gestures recognized.", experienceText);
-                    if (ExperienceButton(new Rect(28, 280, 500, 44), "Practice again")) ResetGesturePractice();
-                    if (ExperienceButton(new Rect(28, 340, 500, 44), "Back to guide")) OpenPage(Page.Gestures);
+                    if (ExperienceButton(new Rect(80, 280, 400, 44), "Practice again")) ResetGesturePractice();
+                    if (ExperienceButton(new Rect(80, 340, 400, 44), "Back to guide")) OpenPage(Page.Gestures);
+                    if (ExperienceButton(new Rect(80, 400, 400, 44), "Home")) OpenPage(Page.Welcome);
                 }
                 else
                 {
@@ -463,11 +469,12 @@ namespace PharaohsTouch
                 ExperiencePanel(new Rect(24, 22, 1052, 606));
                 GUI.Label(new Rect(48, 35, 850, 48), "Gesture Practice", experienceTitle);
                 GUI.Label(new Rect(48, 88, 850, 30), "Complete each pose to advance automatically.", experienceText);
-                if (ExperienceButton(new Rect(1000, 38, 52, 40), "X")) OpenPage(Page.Gestures);
+                if (!practiceComplete && ExperienceButton(new Rect(1000, 38, 52, 40), "X")) OpenPage(Page.Gestures);
                 else DrawGesturePractice();
-                if (ExperienceButton(new Rect(854, 590, 194, 32), "Close practice")) OpenPage(Page.Gestures);
+                if (!practiceComplete && ExperienceButton(new Rect(854, 590, 194, 32), "Close practice")) OpenPage(Page.Gestures);
             }
             GUI.matrix = original;
+            if (practiceComplete && menuOpen) DrawHomePointer();
         }
 
         private void DrawGesturePractice()
@@ -477,8 +484,9 @@ namespace PharaohsTouch
             {
                 GUI.Label(new Rect(100, 205, 850, 60), "Practice complete", experienceTitle);
                 GUI.Label(new Rect(100, 280, 850, 60), "All nine gestures recognized. You can return to the gallery.", experienceText);
-                if (ExperienceButton(new Rect(100, 390, 260, 42), "Practice again")) ResetGesturePractice();
-                if (ExperienceButton(new Rect(380, 390, 260, 42), "Gesture guide")) OpenPage(Page.Gestures);
+                if (ExperienceButton(new Rect(390, 345, 320, 42), "Practice again")) ResetGesturePractice();
+                if (ExperienceButton(new Rect(390, 397, 320, 42), "Gesture guide")) OpenPage(Page.Gestures);
+                if (ExperienceButton(new Rect(390, 449, 320, 42), "Home")) OpenPage(Page.Welcome);
                 return;
             }
             DrawGesturePhoto(new Rect(58, 162, 495, 390), PracticeArtPose(practiceStep));

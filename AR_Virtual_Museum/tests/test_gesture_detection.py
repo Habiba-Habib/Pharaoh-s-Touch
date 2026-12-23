@@ -81,6 +81,22 @@ class GestureClassifierTests(unittest.TestCase):
         points = hand(extended=(8,), thumb=(0.5, 0.35))
         self.assertEqual(self.classifier.classify(points), Gesture.PINCH)
 
+    def test_pinch_at_different_sizes_and_angles(self) -> None:
+        points = hand(extended=(8,), thumb=(0.51, 0.35))
+        for scale in (0.7, 1.0, 1.25):
+            for angle in (-0.5, 0.0, 0.5):
+                with self.subTest(scale=scale, angle=angle):
+                    scaled = [Point(0.5 + (p.x - 0.5) * scale,
+                                    0.7 + (p.y - 0.7) * scale) for p in points]
+                    classifier = GestureClassifier()
+                    self.assertEqual(classifier.classify(rotate(scaled, angle)), Gesture.PINCH)
+
+    def test_pinch_tolerates_small_contact_jitter(self) -> None:
+        points = hand(extended=(8,), thumb=(0.5, 0.35))
+        for x in (0.5, 0.51, 0.49, 0.52, 0.5):
+            points[4] = Point(x, 0.35)
+            self.assertEqual(self.classifier.classify(points), Gesture.PINCH)
+
     def test_pinch_holds_until_release(self) -> None:
         points = hand(extended=(8,), thumb=(0.5, 0.35))
         self.assertEqual(self.classifier.classify(points), Gesture.PINCH)
